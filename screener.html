@@ -1,0 +1,2043 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProScanner - Advanced Trading Alert System</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { font-family: 'Inter', sans-serif; }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #1a1d29; }
+        ::-webkit-scrollbar-thumb { background: #3b4058; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #4b5068; }
+        
+        .code-editor {
+            background: #0d0f14;
+            color: #e2e8f0;
+            line-height: 1.6;
+            tab-size: 2;
+        }
+        .code-editor:focus { outline: none; }
+        
+        @keyframes slideDown {
+            from { opacity: 0; max-height: 0; }
+            to { opacity: 1; max-height: 2000px; }
+        }
+        @keyframes slideUp {
+            from { opacity: 1; max-height: 2000px; }
+            to { opacity: 0; max-height: 0; }
+        }
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 5px rgba(59, 130, 246, 0.5); }
+            50% { box-shadow: 0 0 20px rgba(59, 130, 246, 0.8); }
+        }
+        @keyframes toast-in {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .toast-animate { animation: toast-in 0.3s ease-out; }
+        .expand-animation { animation: slideDown 0.3s ease-out forwards; }
+        .collapse-animation { animation: slideUp 0.2s ease-in forwards; }
+        .live-indicator { animation: pulse-glow 2s infinite; }
+        
+        .drag-handle { cursor: grab; }
+        .drag-handle:active { cursor: grabbing; }
+        
+        .toggle-switch {
+            position: relative;
+            width: 44px;
+            height: 24px;
+        }
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #374151;
+            transition: .3s;
+            border-radius: 24px;
+        }
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+        }
+        input:checked + .toggle-slider {
+            background-color: #3b82f6;
+        }
+        input:checked + .toggle-slider:before {
+            transform: translateX(20px);
+        }
+        
+        .pattern-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 0.5rem;
+        }
+        .pattern-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.375rem 0.5rem;
+            background: #1a1d29;
+            border-radius: 0.375rem;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .pattern-item:hover {
+            background: #252836;
+        }
+        .pattern-item.selected {
+            background: #1e3a5f;
+            border: 1px solid #3b82f6;
+        }
+        .pattern-item input[type="checkbox"] {
+            width: 14px;
+            height: 14px;
+            flex-shrink: 0;
+        }
+        
+        .collapsible-section {
+            border: 1px solid #374151;
+            border-radius: 0.5rem;
+            overflow: hidden;
+        }
+        .collapsible-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.75rem 1rem;
+            background: #1a1d29;
+            cursor: pointer;
+            user-select: none;
+        }
+        .collapsible-header:hover {
+            background: #252836;
+        }
+        .collapsible-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+        }
+        .collapsible-content.open {
+            max-height: 1000px;
+        }
+        
+        .condition-row {
+            background: #1a1d29;
+            border: 1px solid #374151;
+            border-radius: 0.5rem;
+            padding: 0.75rem;
+        }
+        .condition-row:hover {
+            border-color: #4b5563;
+        }
+        
+        .advanced-select {
+            min-width: 120px;
+        }
+        
+        .param-input {
+            width: 50px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body class="bg-[#0a0c10] text-gray-100 min-h-screen">
+    <div id="app" class="flex flex-col h-screen">
+        <!-- Header -->
+        <header class="bg-[#12151c] border-b border-gray-800 px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="flex items-center gap-2">
+                    <svg class="w-8 h-8 text-blue-500" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/>
+                    </svg>
+                    <span class="text-xl font-bold bg-gradient-to-r from-blue-400 to-cyan-400 bg-clip-text text-transparent">ProScanner</span>
+                </div>
+                <span class="text-xs text-gray-500 px-2 py-1 bg-gray-800 rounded">v3.2.0</span>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="flex items-center gap-2 text-sm text-gray-400">
+                    <span class="w-2 h-2 bg-green-500 rounded-full live-indicator"></span>
+                    <span>Connected</span>
+                </div>
+                <button class="p-2 hover:bg-gray-800 rounded-lg transition" title="Settings">
+                    <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                </button>
+                <button class="p-2 hover:bg-gray-800 rounded-lg transition relative" title="Notifications">
+                    <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                    </svg>
+                    <span id="alertBadge" class="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-xs rounded-full flex items-center justify-center font-medium hidden">0</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-1 flex overflow-hidden">
+            <!-- Left Panel - Creation Area -->
+            <div class="flex-1 flex flex-col overflow-hidden border-r border-gray-800">
+                <!-- Create Alert Accordion Header -->
+                <div class="bg-[#12151c] border-b border-gray-800">
+                    <button id="createAlertToggle" class="w-full px-4 py-3 flex items-center justify-between hover:bg-[#1a1d29] transition group">
+                        <div class="flex items-center gap-3">
+                            <svg id="accordionArrow" class="w-5 h-5 text-blue-500 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                            </svg>
+                            <span class="font-semibold text-lg">Create Alert</span>
+                            <span class="text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded">Ctrl+N</span>
+                        </div>
+                        <span id="templateBadge" class="hidden text-xs text-green-400 bg-green-900/30 px-2 py-0.5 rounded">Applied</span>
+                    </button>
+                    
+                    <div id="templateBar" class="hidden px-4 py-2 bg-[#0d0f14] border-t border-gray-800 flex items-center gap-3">
+                        <label class="text-sm text-gray-400">Template:</label>
+                        <select id="templateSelect" class="flex-1 max-w-xs bg-[#1a1d29] border border-gray-700 rounded-lg px-3 py-1.5 text-sm focus:border-blue-500 outline-none">
+                            <option value="">Select a saved template...</option>
+                        </select>
+                        <button id="useSavedBtn" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 rounded-lg text-sm font-medium transition disabled:opacity-50" disabled>
+                            Use Saved
+                        </button>
+                        <div class="flex items-center gap-2 ml-2">
+                            <label class="text-xs text-gray-500 flex items-center gap-1">
+                                <input type="checkbox" id="applyParams" checked class="w-3 h-3 rounded bg-gray-700 border-gray-600">
+                                Params
+                            </label>
+                            <label class="text-xs text-gray-500 flex items-center gap-1">
+                                <input type="checkbox" id="applyCode" checked class="w-3 h-3 rounded bg-gray-700 border-gray-600">
+                                Code
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Create Alert Panel -->
+                <div id="createAlertPanel" class="hidden overflow-auto" style="max-height: 70vh;">
+                    <div class="flex flex-col">
+                        <!-- Tab Bar -->
+                        <div class="bg-[#12151c] border-b border-gray-800 px-4 sticky top-0 z-10">
+                            <div class="flex gap-1">
+                                <button class="tab-btn active px-4 py-2 text-sm font-medium border-b-2 border-blue-500 text-blue-400" data-tab="parameters">
+                                    Parameters
+                                </button>
+                                <button class="tab-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-400 hover:text-gray-300" data-tab="code">
+                                    Code Editor
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Tab Content -->
+                        <div class="flex-1">
+                            <!-- Parameters Tab -->
+                            <div id="parametersTab" class="tab-content p-4 space-y-4">
+                                <!-- Asset Class & Presets -->
+                                <div class="grid grid-cols-2 lg:grid-cols-3 gap-4">
+                                    <div>
+                                        <label class="block text-xs text-gray-400 mb-1.5">Asset Class</label>
+                                        <select id="assetClass" class="w-full bg-[#1a1d29] border border-gray-700 rounded-lg px-3 py-2 text-sm focus:border-blue-500 outline-none">
+                                            <option value="stocks">Stocks</option>
+                                            <option value="forex">Forex</option>
+                                            <option value="crypto">Crypto</option>
+                                            <option value="metals">Metals</option>
+                                            <option value="futures">Futures</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs text-gray-400 mb-1.5">Preset Strategy</label>
+                                        <select id="presetStrategy" class="w-full bg-[#1a1d29] border border-gray-700 rounded-lg px-3 py-2 text-sm focus:border-blue-500 outline-none">
+                                            <option value="">Custom</option>
+                                            <option value="breakout">Breakout</option>
+                                            <option value="momentum">Momentum</option>
+                                            <option value="meanReversion">Mean Reversion</option>
+                                            <option value="volumeSpike">Volume Spike</option>
+                                            <option value="trendFollowing">Trend Following</option>
+                                            <option value="goldenCross">Golden Cross</option>
+                                            <option value="deathCross">Death Cross</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs text-gray-400 mb-1.5">Timeframe</label>
+                                        <select id="timeframe" class="w-full bg-[#1a1d29] border border-gray-700 rounded-lg px-3 py-2 text-sm focus:border-blue-500 outline-none">
+                                            <option value="1m">1 Minute</option>
+                                            <option value="5m">5 Minutes</option>
+                                            <option value="15m">15 Minutes</option>
+                                            <option value="1H">1 Hour</option>
+                                            <option value="4H">4 Hours</option>
+                                            <option value="1D" selected>1 Day</option>
+                                            <option value="1W">1 Week</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <!-- Stock Filters (Only when stocks selected) -->
+                                <div id="stockFilters" class="bg-[#0d0f14] rounded-lg p-4 border border-gray-800">
+                                    <h3 class="text-sm font-medium text-gray-300 mb-3 flex items-center gap-2">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+                                        </svg>
+                                        Stock Filters
+                                        <span class="text-xs text-gray-500 bg-gray-800 px-1.5 py-0.5 rounded">Stocks Only</span>
+                                    </h3>
+                                    <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+                                        <div>
+                                            <label class="block text-xs text-gray-500 mb-1">Min Price</label>
+                                            <input type="number" id="minPrice" value="1" step="0.01" class="w-full bg-[#1a1d29] border border-gray-700 rounded px-2 py-1.5 text-sm focus:border-blue-500 outline-none">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs text-gray-500 mb-1">Max Price</label>
+                                            <input type="number" id="maxPrice" value="500" step="0.01" class="w-full bg-[#1a1d29] border border-gray-700 rounded px-2 py-1.5 text-sm focus:border-blue-500 outline-none">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs text-gray-500 mb-1">Market Cap</label>
+                                            <select id="marketCap" class="w-full bg-[#1a1d29] border border-gray-700 rounded px-2 py-1.5 text-sm focus:border-blue-500 outline-none">
+                                                <option value="all">All</option>
+                                                <option value="mega">Mega ($200B+)</option>
+                                                <option value="large">Large ($10B-$200B)</option>
+                                                <option value="mid">Mid ($2B-$10B)</option>
+                                                <option value="small">Small ($300M-$2B)</option>
+                                                <option value="micro">Micro (<$300M)</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs text-gray-500 mb-1">Sector</label>
+                                            <select id="sector" class="w-full bg-[#1a1d29] border border-gray-700 rounded px-2 py-1.5 text-sm focus:border-blue-500 outline-none">
+                                                <option value="all">All Sectors</option>
+                                                <option value="technology">Technology</option>
+                                                <option value="healthcare">Healthcare</option>
+                                                <option value="financials">Financials</option>
+                                                <option value="energy">Energy</option>
+                                                <option value="industrials">Industrials</option>
+                                                <option value="materials">Materials</option>
+                                                <option value="consumer_discretionary">Consumer Discretionary</option>
+                                                <option value="consumer_staples">Consumer Staples</option>
+                                                <option value="communication_services">Communication Services</option>
+                                                <option value="utilities">Utilities</option>
+                                                <option value="real_estate">Real Estate</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs text-gray-500 mb-1">Industry</label>
+                                            <select id="industry" class="w-full bg-[#1a1d29] border border-gray-700 rounded px-2 py-1.5 text-sm focus:border-blue-500 outline-none">
+                                                <option value="all">All Industries</option>
+                                                <optgroup label="Technology">
+                                                    <option value="software">Software</option>
+                                                    <option value="semiconductors">Semiconductors</option>
+                                                    <option value="hardware">Computer Hardware</option>
+                                                    <option value="it_services">IT Services</option>
+                                                    <option value="electronic_equipment">Electronic Equipment</option>
+                                                </optgroup>
+                                                <optgroup label="Healthcare">
+                                                    <option value="biotech">Biotechnology</option>
+                                                    <option value="pharma">Pharmaceuticals</option>
+                                                    <option value="medical_devices">Medical Devices</option>
+                                                    <option value="healthcare_services">Healthcare Services</option>
+                                                </optgroup>
+                                                <optgroup label="Financials">
+                                                    <option value="banks">Banks</option>
+                                                    <option value="insurance">Insurance</option>
+                                                    <option value="asset_management">Asset Management</option>
+                                                    <option value="capital_markets">Capital Markets</option>
+                                                </optgroup>
+                                                <optgroup label="Consumer Discretionary">
+                                                    <option value="retail">Retail</option>
+                                                    <option value="automobiles">Automobiles</option>
+                                                    <option value="hotels_restaurants">Hotels & Restaurants</option>
+                                                    <option value="media">Media & Entertainment</option>
+                                                </optgroup>
+                                                <optgroup label="Industrials">
+                                                    <option value="aerospace_defense">Aerospace & Defense</option>
+                                                    <option value="machinery">Machinery</option>
+                                                    <option value="transportation">Transportation</option>
+                                                </optgroup>
+                                                <optgroup label="Energy">
+                                                    <option value="oil_gas">Oil & Gas</option>
+                                                    <option value="renewable_energy">Renewable Energy</option>
+                                                </optgroup>
+                                                <optgroup label="Materials">
+                                                    <option value="chemicals">Chemicals</option>
+                                                    <option value="metals_mining">Metals & Mining</option>
+                                                </optgroup>
+                                                <optgroup label="Communication Services">
+                                                    <option value="telecom">Telecom</option>
+                                                    <option value="internet">Internet Services</option>
+                                                </optgroup>
+                                                <optgroup label="Consumer Staples">
+                                                    <option value="food_beverage">Food & Beverage</option>
+                                                    <option value="household_products">Household Products</option>
+                                                </optgroup>
+                                                <optgroup label="Utilities">
+                                                    <option value="electric_utilities">Electric Utilities</option>
+                                                    <option value="gas_utilities">Gas Utilities</option>
+                                                </optgroup>
+                                                <optgroup label="Real Estate">
+                                                    <option value="reits">REITs</option>
+                                                    <option value="real_estate_services">Real Estate Services</option>
+                                                </optgroup>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Advanced Technical Conditions -->
+                                <div class="bg-[#0d0f14] rounded-lg p-4 border border-gray-800">
+                                    <div class="flex items-center justify-between mb-3">
+                                        <h3 class="text-sm font-medium text-gray-300 flex items-center gap-2">
+                                            <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                                            </svg>
+                                            Advanced Technical Conditions
+                                        </h3>
+                                        <button id="addConditionBtn" class="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1 px-2 py-1 bg-blue-900/30 rounded hover:bg-blue-900/50 transition">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                                            </svg>
+                                            Add Condition
+                                        </button>
+                                    </div>
+                                    
+                                    <div id="conditionsContainer" class="space-y-3"></div>
+                                    
+                                    <div id="emptyConditions" class="text-center py-6 text-gray-500 text-sm border border-dashed border-gray-700 rounded-lg">
+                                        <svg class="w-8 h-8 mx-auto mb-2 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/>
+                                        </svg>
+                                        <p>No conditions defined yet.</p>
+                                        <p class="text-xs mt-1">Click "Add Condition" to build your scanner.</p>
+                                    </div>
+                                </div>
+
+                                <!-- Candlestick Patterns -->
+                                <div class="collapsible-section">
+                                    <div class="collapsible-header" onclick="toggleCollapsible(this)">
+                                        <h3 class="text-sm font-medium text-amber-300 flex items-center gap-2">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21V3m0 0l4 4M7 3L3 7m14 14V3m0 0l4 4m-4-4l-4 4"/>
+                                            </svg>
+                                            + Candlestick Patterns
+                                            <span id="candlestickCount" class="text-xs bg-amber-900/50 px-1.5 py-0.5 rounded">0 selected</span>
+                                        </h3>
+                                        <svg class="w-5 h-5 text-gray-400 transform transition-transform collapsible-arrow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                        </svg>
+                                    </div>
+                                    <div class="collapsible-content">
+                                        <div class="p-4 bg-[#0d0f14]">
+                                            <div class="flex gap-4 mb-3">
+                                                <button onclick="selectAllCandlesticks('bullish')" class="text-xs text-green-400 hover:underline">Select All Bullish</button>
+                                                <button onclick="selectAllCandlesticks('bearish')" class="text-xs text-red-400 hover:underline">Select All Bearish</button>
+                                                <button onclick="selectAllCandlesticks('all')" class="text-xs text-blue-400 hover:underline">Select All</button>
+                                                <button onclick="clearAllCandlesticks()" class="text-xs text-gray-400 hover:underline">Clear All</button>
+                                            </div>
+                                            
+                                            <div class="mb-3">
+                                                <h4 class="text-xs text-green-400 font-medium mb-2">Bullish Patterns</h4>
+                                                <div class="pattern-grid" id="bullishCandlesticks"></div>
+                                            </div>
+                                            
+                                            <div class="mb-3">
+                                                <h4 class="text-xs text-red-400 font-medium mb-2">Bearish Patterns</h4>
+                                                <div class="pattern-grid" id="bearishCandlesticks"></div>
+                                            </div>
+                                            
+                                            <div>
+                                                <h4 class="text-xs text-yellow-400 font-medium mb-2">Neutral Patterns</h4>
+                                                <div class="pattern-grid" id="neutralCandlesticks"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Chart Patterns -->
+                                <div class="collapsible-section">
+                                    <div class="collapsible-header" onclick="toggleCollapsible(this)">
+                                        <h3 class="text-sm font-medium text-purple-300 flex items-center gap-2">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/>
+                                            </svg>
+                                            + Chart Patterns
+                                            <span id="chartPatternCount" class="text-xs bg-purple-900/50 px-1.5 py-0.5 rounded">0 selected</span>
+                                        </h3>
+                                        <svg class="w-5 h-5 text-gray-400 transform transition-transform collapsible-arrow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                        </svg>
+                                    </div>
+                                    <div class="collapsible-content">
+                                        <div class="p-4 bg-[#0d0f14]">
+                                            <div class="flex gap-4 mb-3">
+                                                <button onclick="selectAllChartPatterns()" class="text-xs text-blue-400 hover:underline">Select All</button>
+                                                <button onclick="clearAllChartPatterns()" class="text-xs text-gray-400 hover:underline">Clear All</button>
+                                            </div>
+                                            
+                                            <div class="mb-3">
+                                                <h4 class="text-xs text-blue-400 font-medium mb-2">Support & Resistance</h4>
+                                                <div class="pattern-grid" id="supportResistancePatterns"></div>
+                                            </div>
+                                            
+                                            <div class="mb-3">
+                                                <h4 class="text-xs text-green-400 font-medium mb-2">Wedge Patterns</h4>
+                                                <div class="pattern-grid" id="wedgePatterns"></div>
+                                            </div>
+                                            
+                                            <div class="mb-3">
+                                                <h4 class="text-xs text-yellow-400 font-medium mb-2">Channel Patterns</h4>
+                                                <div class="pattern-grid" id="channelPatterns"></div>
+                                            </div>
+                                            
+                                            <div class="mb-3">
+                                                <h4 class="text-xs text-purple-400 font-medium mb-2">Flag Patterns</h4>
+                                                <div class="pattern-grid" id="flagPatterns"></div>
+                                            </div>
+                                            
+                                            <div>
+                                                <h4 class="text-xs text-red-400 font-medium mb-2">Reversal Patterns</h4>
+                                                <div class="pattern-grid" id="reversalPatterns"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Fundamental Metrics (Stocks Only) -->
+                                <div id="fundamentalMetrics" class="bg-[#0d0f14] rounded-lg p-4 border border-gray-800 border-l-4 border-l-emerald-500">
+                                    <div class="flex items-center justify-between mb-3">
+                                        <h3 class="text-sm font-medium text-gray-300 flex items-center gap-2">
+                                            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                                            </svg>
+                                            Fundamental Metrics
+                                            <span class="text-xs text-emerald-400 bg-emerald-900/30 px-1.5 py-0.5 rounded">Stocks Only</span>
+                                        </h3>
+                                        <button id="addFundamentalBtn" class="text-xs text-emerald-400 hover:text-emerald-300 flex items-center gap-1 px-2 py-1 bg-emerald-900/30 rounded hover:bg-emerald-900/50 transition">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                                            </svg>
+                                            Add Metrics Condition
+                                        </button>
+                                    </div>
+                                    
+                                    <div id="fundamentalConditionsContainer" class="space-y-3"></div>
+                                    
+                                    <div id="emptyFundamentals" class="text-center py-4 text-gray-500 text-sm">
+                                        <p>Add PE, EPS, PS, PB ratios and more.</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Code Tab -->
+                            <div id="codeTab" class="tab-content hidden p-4 space-y-4">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex items-center gap-2">
+                                        <button id="formatBtn" class="px-3 py-1.5 bg-[#1a1d29] hover:bg-[#252836] border border-gray-700 rounded text-xs font-medium transition">Format</button>
+                                        <button id="validateBtn" class="px-3 py-1.5 bg-[#1a1d29] hover:bg-[#252836] border border-gray-700 rounded text-xs font-medium transition">Validate</button>
+                                        <button id="runSnippetBtn" class="px-3 py-1.5 bg-[#1a1d29] hover:bg-[#252836] border border-gray-700 rounded text-xs font-medium transition">Test Run</button>
+                                    </div>
+                                    <div id="validationStatus" class="flex items-center gap-2 text-xs"></div>
+                                </div>
+                                
+                                <div class="relative bg-[#0d0f14] rounded-lg border border-gray-800 overflow-hidden">
+                                    <div class="flex">
+                                        <div id="lineNumbers" class="py-3 px-2 text-right text-gray-600 text-sm mono select-none border-r border-gray-800 bg-[#0a0c10]">
+                                            <div>1</div>
+                                        </div>
+                                        <textarea id="codeEditor" class="code-editor mono flex-1 p-3 text-sm resize-none min-h-[200px] w-full" spellcheck="false" placeholder="// Enter your ProScanner DSL code here..."></textarea>
+                                    </div>
+                                    <div id="errorPanel" class="hidden border-t border-gray-800 bg-red-900/20 p-3">
+                                        <div id="errorContent" class="text-sm text-red-300"></div>
+                                    </div>
+                                </div>
+
+                                <details class="bg-[#0d0f14] rounded-lg border border-gray-800">
+                                    <summary class="px-4 py-2 text-sm text-gray-400 cursor-pointer hover:text-gray-300">DSL Quick Reference</summary>
+                                    <div class="px-4 pb-3 text-xs text-gray-500 space-y-1 mono">
+                                        <div>Price: <span class="text-blue-400">price, close, open, high, low, volume</span></div>
+                                        <div>Indicators: <span class="text-blue-400">SMA(n), EMA(n), RSI(n), MACD(), ATR(n), Beta()</span></div>
+                                        <div>Gap: <span class="text-cyan-400">gap_up, gap_up_1pct, gap_down, gap_down_1pct</span></div>
+                                        <div>Change: <span class="text-cyan-400">change_up, change_down, change_from_open_up</span></div>
+                                        <div>Performance: <span class="text-yellow-400">perf_today, perf_week, perf_month, perf_quarter, perf_year</span></div>
+                                        <div>Ownership: <span class="text-purple-400">inst_own, insider_own, short_float</span></div>
+                                        <div>Patterns: <span class="text-amber-400">hammer(), engulfing_bullish(), double_bottom()</span></div>
+                                    </div>
+                                </details>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="bg-[#12151c] border-t border-gray-800 px-4 py-3 flex items-center justify-between sticky bottom-0">
+                            <div class="flex items-center gap-2">
+                                <button id="runScanBtn" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg font-medium text-sm transition flex items-center gap-2">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                                    </svg>
+                                    Run Scan
+                                </button>
+                                <button id="saveTemplateBtn" class="px-4 py-2 bg-[#1a1d29] hover:bg-[#252836] border border-gray-700 rounded-lg font-medium text-sm transition">Save</button>
+                                <button id="scheduleBtn" class="px-4 py-2 bg-[#1a1d29] hover:bg-[#252836] border border-gray-700 rounded-lg font-medium text-sm transition">Schedule</button>
+                            </div>
+                            <div id="scanProgress" class="hidden flex items-center gap-2 text-sm text-gray-400">
+                                <svg class="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                                </svg>
+                                <span>Scanning...</span>
+                                <div class="w-32 h-1.5 bg-gray-700 rounded-full overflow-hidden">
+                                    <div id="progressBar" class="h-full bg-blue-500 transition-all duration-300" style="width: 0%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Results Area -->
+                <div class="flex-1 overflow-hidden flex flex-col bg-[#0a0c10]">
+                    <div class="bg-[#12151c] border-b border-gray-800 px-4">
+                        <div class="flex gap-1">
+                            <button class="result-tab-btn active px-4 py-2 text-sm font-medium border-b-2 border-blue-500 text-blue-400" data-tab="activeAlerts">
+                                Active Alerts <span id="activeAlertsCount" class="ml-1 px-1.5 py-0.5 bg-blue-900/50 text-blue-300 rounded text-xs">0</span>
+                            </button>
+                            <button class="result-tab-btn px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-400" data-tab="scanResults">
+                                Scan Results <span id="scanResultsCount" class="ml-1 px-1.5 py-0.5 bg-gray-800 text-gray-400 rounded text-xs">0</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="activeAlertsTab" class="result-tab-content flex-1 overflow-auto p-4">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center gap-2">
+                                <input type="text" id="alertSearch" placeholder="Search alerts..." class="bg-[#1a1d29] border border-gray-700 rounded-lg px-3 py-1.5 text-sm w-48 focus:border-blue-500 outline-none">
+                                <select id="alertFilter" class="bg-[#1a1d29] border border-gray-700 rounded-lg px-3 py-1.5 text-sm focus:border-blue-500 outline-none">
+                                    <option value="all">All Alerts</option>
+                                    <option value="active">Active Only</option>
+                                    <option value="snoozed">Snoozed</option>
+                                </select>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button id="exportAlertsBtn" class="px-3 py-1.5 bg-[#1a1d29] hover:bg-[#252836] border border-gray-700 rounded text-xs font-medium transition">Export CSV</button>
+                                <button id="dismissAllBtn" class="px-3 py-1.5 bg-red-900/30 hover:bg-red-900/50 border border-red-800/50 text-red-400 rounded text-xs font-medium transition">Dismiss All</button>
+                            </div>
+                        </div>
+                        <div id="alertsContainer" class="space-y-2"></div>
+                        <div id="noAlerts" class="text-center py-12 text-gray-500">
+                            <p>No active alerts</p>
+                            <p class="text-sm mt-1">Run a scan to generate alerts</p>
+                        </div>
+                    </div>
+
+                    <div id="scanResultsTab" class="result-tab-content hidden flex-1 overflow-auto p-4">
+                        <div id="scanResultsContainer" class="space-y-2"></div>
+                        <div id="noResults" class="text-center py-12 text-gray-500">
+                            <p>No scan results yet</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Rail -->
+            <div class="w-80 bg-[#12151c] border-l border-gray-800 flex flex-col overflow-hidden hidden lg:flex">
+                <div class="p-4 border-b border-gray-800">
+                    <h3 class="text-sm font-medium text-gray-300 mb-3">Market Overview</h3>
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between p-2 bg-[#0d0f14] rounded">
+                            <span class="text-sm">S&P 500</span>
+                            <span class="text-green-400 text-sm font-medium">+0.85%</span>
+                        </div>
+                        <div class="flex items-center justify-between p-2 bg-[#0d0f14] rounded">
+                            <span class="text-sm">NASDAQ</span>
+                            <span class="text-green-400 text-sm font-medium">+1.23%</span>
+                        </div>
+                        <div class="flex items-center justify-between p-2 bg-[#0d0f14] rounded">
+                            <span class="text-sm">BTC/USD</span>
+                            <span class="text-red-400 text-sm font-medium">-2.15%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-4 border-b border-gray-800 flex-1 overflow-auto">
+                    <h3 class="text-sm font-medium text-gray-300 mb-3">Scheduled Scans</h3>
+                    <div class="space-y-2">
+                        <div class="p-3 bg-[#0d0f14] rounded-lg border border-gray-800">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-sm font-medium">Breakout Scanner</span>
+                                <span class="text-xs text-green-400">Active</span>
+                            </div>
+                            <p class="text-xs text-gray-500">Every 15 min • Next: 10:30 AM</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-4">
+                    <h3 class="text-sm font-medium text-gray-300 mb-3">Notifications</h3>
+                    <div class="space-y-2">
+                        <label class="flex items-center justify-between p-2 bg-[#0d0f14] rounded cursor-pointer">
+                            <div class="flex items-center gap-2">
+                                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                                </svg>
+                                <span class="text-sm">Sound Alerts</span>
+                            </div>
+                            <label class="toggle-switch">
+                                <input type="checkbox" checked id="soundAlerts">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </label>
+                        <label class="flex items-center justify-between p-2 bg-[#0d0f14] rounded cursor-pointer border border-purple-800/30">
+                            <div class="flex items-center gap-2">
+                                <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                                </svg>
+                                <span class="text-sm text-purple-400">Push Notifications</span>
+                            </div>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="pushNotifications">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </label>
+                        <label class="flex items-center justify-between p-2 bg-[#0d0f14] rounded cursor-pointer border border-orange-800/30">
+                            <div class="flex items-center gap-2">
+                                <svg class="w-4 h-4 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                                </svg>
+                                <span class="text-sm text-orange-400">Email</span>
+                            </div>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="emailNotifications">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </label>
+                        <label class="flex items-center justify-between p-2 bg-[#0d0f14] rounded cursor-pointer border border-blue-800/30">
+                            <div class="flex items-center gap-2">
+                                <svg class="w-4 h-4 text-blue-400" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/>
+                                </svg>
+                                <span class="text-sm text-blue-400">Telegram</span>
+                            </div>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="telegramNotifications">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </label>
+                        <label class="flex items-center justify-between p-2 bg-[#0d0f14] rounded cursor-pointer border border-green-800/30">
+                            <div class="flex items-center gap-2">
+                                <svg class="w-4 h-4 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                                </svg>
+                                <span class="text-sm text-green-400">SMS</span>
+                            </div>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="smsNotifications">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </label>
+                        <label class="flex items-center justify-between p-2 bg-[#0d0f14] rounded cursor-pointer border border-indigo-800/30">
+                            <div class="flex items-center gap-2">
+                                <svg class="w-4 h-4 text-indigo-400" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M20.317 4.37a19.791 19.791 0 00-4.885-1.515.074.074 0 00-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 00-5.487 0 12.64 12.64 0 00-.617-1.25.077.077 0 00-.079-.037A19.736 19.736 0 003.677 4.37a.07.07 0 00-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 00.031.057 19.9 19.9 0 005.993 3.03.078.078 0 00.084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 00-.041-.106 13.107 13.107 0 01-1.872-.892.077.077 0 01-.008-.128 10.2 10.2 0 00.372-.292.074.074 0 01.077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 01.078.01c.12.098.246.198.373.292a.077.077 0 01-.006.127 12.299 12.299 0 01-1.873.892.077.077 0 00-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 00.084.028 19.839 19.839 0 006.002-3.03.077.077 0 00.032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 00-.031-.03z"/>
+                                </svg>
+                                <span class="text-sm text-indigo-400">Discord</span>
+                            </div>
+                            <label class="toggle-switch">
+                                <input type="checkbox" id="discordNotifications">
+                                <span class="toggle-slider"></span>
+                            </label>
+                        </label>
+                    </div>
+                    <button id="configNotificationsBtn" class="mt-3 w-full px-3 py-2 bg-[#1a1d29] hover:bg-[#252836] border border-gray-700 rounded-lg text-xs font-medium transition">
+                        Configure Integrations
+                    </button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <div id="saveModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center z-50">
+        <div class="bg-[#12151c] rounded-xl border border-gray-800 w-full max-w-md mx-4 p-6">
+            <h2 class="text-lg font-semibold mb-4">Save Template</h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm text-gray-400 mb-1.5">Template Name *</label>
+                    <input type="text" id="templateName" class="w-full bg-[#0d0f14] border border-gray-700 rounded-lg px-3 py-2 text-sm focus:border-blue-500 outline-none" placeholder="e.g., Breakout + Momentum">
+                    <p id="templateNameError" class="text-xs text-red-400 mt-1 hidden">Template name is required</p>
+                </div>
+                <div>
+                    <label class="block text-sm text-gray-400 mb-1.5">Description</label>
+                    <textarea id="templateDescription" rows="2" class="w-full bg-[#0d0f14] border border-gray-700 rounded-lg px-3 py-2 text-sm focus:border-blue-500 outline-none resize-none" placeholder="Describe what this scanner does..."></textarea>
+                </div>
+            </div>
+            <div class="flex justify-end gap-3 mt-6">
+                <button id="cancelSaveBtn" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-sm font-medium transition">Cancel</button>
+                <button id="confirmSaveBtn" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-sm font-medium transition">Save Template</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="scheduleModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center z-50">
+        <div class="bg-[#12151c] rounded-xl border border-gray-800 w-full max-w-md mx-4 p-6">
+            <h2 class="text-lg font-semibold mb-4">Schedule Scan</h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm text-gray-400 mb-1.5">Frequency</label>
+                    <select id="scheduleFrequency" class="w-full bg-[#0d0f14] border border-gray-700 rounded-lg px-3 py-2 text-sm focus:border-blue-500 outline-none">
+                        <option value="once">Run Once</option>
+                        <option value="5m">Every 5 Minutes</option>
+                        <option value="15m">Every 15 Minutes</option>
+                        <option value="1h">Every Hour</option>
+                        <option value="1d">Daily</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex justify-end gap-3 mt-6">
+                <button id="cancelScheduleBtn" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-sm font-medium transition">Cancel</button>
+                <button id="confirmScheduleBtn" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-sm font-medium transition">Schedule</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="notificationConfigModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center z-50">
+        <div class="bg-[#12151c] rounded-xl border border-gray-800 w-full max-w-md mx-4 p-6 max-h-[90vh] overflow-auto">
+            <h2 class="text-lg font-semibold mb-4">Configure Integrations</h2>
+            <div class="space-y-4">
+                <!-- Push Notifications -->
+                <div class="p-3 bg-[#0d0f14] rounded-lg border border-purple-800/30">
+                    <div class="flex items-center gap-2 mb-2">
+                        <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                        </svg>
+                        <span class="font-medium text-purple-400">Push Notifications</span>
+                    </div>
+                    <p class="text-xs text-gray-500 mb-2">Browser push notifications require permission</p>
+                    <button id="requestPushBtn" class="w-full px-3 py-2 bg-purple-600 hover:bg-purple-700 rounded text-sm transition">Enable Push Notifications</button>
+                </div>
+                
+                <!-- Email -->
+                <div class="p-3 bg-[#0d0f14] rounded-lg border border-orange-800/30">
+                    <div class="flex items-center gap-2 mb-2">
+                        <svg class="w-4 h-4 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                        </svg>
+                        <span class="font-medium text-orange-400">Email</span>
+                    </div>
+                    <div class="space-y-2">
+                        <input type="email" id="emailAddress" class="w-full bg-[#1a1d29] border border-gray-700 rounded px-3 py-2 text-sm" placeholder="Email Address">
+                        <div class="flex gap-2">
+                            <label class="flex items-center gap-1 text-xs text-gray-400">
+                                <input type="checkbox" id="emailInstant" checked class="w-3 h-3 rounded bg-gray-700 border-gray-600">
+                                Instant
+                            </label>
+                            <label class="flex items-center gap-1 text-xs text-gray-400">
+                                <input type="checkbox" id="emailDigest" class="w-3 h-3 rounded bg-gray-700 border-gray-600">
+                                Daily Digest
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Telegram -->
+                <div class="p-3 bg-[#0d0f14] rounded-lg border border-blue-800/30">
+                    <div class="flex items-center gap-2 mb-2">
+                        <svg class="w-4 h-4 text-blue-400" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/>
+                        </svg>
+                        <span class="font-medium text-blue-400">Telegram</span>
+                    </div>
+                    <div class="space-y-2">
+                        <input type="text" id="telegramBotToken" class="w-full bg-[#1a1d29] border border-gray-700 rounded px-3 py-2 text-sm" placeholder="Bot Token">
+                        <input type="text" id="telegramChatId" class="w-full bg-[#1a1d29] border border-gray-700 rounded px-3 py-2 text-sm" placeholder="Chat ID">
+                        <button id="testTelegramBtn" class="text-xs text-blue-400 hover:underline">Send Test Message</button>
+                    </div>
+                </div>
+                
+                <!-- SMS -->
+                <div class="p-3 bg-[#0d0f14] rounded-lg border border-green-800/30">
+                    <div class="flex items-center gap-2 mb-2">
+                        <svg class="w-4 h-4 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                        </svg>
+                        <span class="font-medium text-green-400">SMS (Twilio)</span>
+                    </div>
+                    <div class="space-y-2">
+                        <input type="text" id="twilioSid" class="w-full bg-[#1a1d29] border border-gray-700 rounded px-3 py-2 text-sm" placeholder="Account SID">
+                        <input type="text" id="twilioAuthToken" class="w-full bg-[#1a1d29] border border-gray-700 rounded px-3 py-2 text-sm" placeholder="Auth Token">
+                        <input type="text" id="twilioPhone" class="w-full bg-[#1a1d29] border border-gray-700 rounded px-3 py-2 text-sm" placeholder="Your Phone Number (+1...)">
+                        <button id="testSmsBtn" class="text-xs text-green-400 hover:underline">Send Test SMS</button>
+                    </div>
+                </div>
+                
+                <!-- Discord -->
+                <div class="p-3 bg-[#0d0f14] rounded-lg border border-indigo-800/30">
+                    <div class="flex items-center gap-2 mb-2">
+                        <svg class="w-4 h-4 text-indigo-400" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M20.317 4.37a19.791 19.791 0 00-4.885-1.515.074.074 0 00-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 00-5.487 0 12.64 12.64 0 00-.617-1.25.077.077 0 00-.079-.037A19.736 19.736 0 003.677 4.37a.07.07 0 00-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 00.031.057 19.9 19.9 0 005.993 3.03.078.078 0 00.084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 00-.041-.106 13.107 13.107 0 01-1.872-.892.077.077 0 01-.008-.128 10.2 10.2 0 00.372-.292.074.074 0 01.077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 01.078.01c.12.098.246.198.373.292a.077.077 0 01-.006.127 12.299 12.299 0 01-1.873.892.077.077 0 00-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 00.084.028 19.839 19.839 0 006.002-3.03.077.077 0 00.032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 00-.031-.03z"/>
+                        </svg>
+                        <span class="font-medium text-indigo-400">Discord</span>
+                    </div>
+                    <div class="space-y-2">
+                        <input type="text" id="discordWebhook" class="w-full bg-[#1a1d29] border border-gray-700 rounded px-3 py-2 text-sm" placeholder="Webhook URL">
+                        <button id="testDiscordBtn" class="text-xs text-indigo-400 hover:underline">Send Test Message</button>
+                    </div>
+                </div>
+            </div>
+            <div class="flex justify-end gap-3 mt-6">
+                <button id="cancelNotificationConfigBtn" class="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-sm font-medium transition">Cancel</button>
+                <button id="saveNotificationConfigBtn" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-sm font-medium transition">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toastContainer" class="fixed bottom-4 right-4 space-y-2 z-50"></div>
+
+    <script>
+        // ==================== DATA DEFINITIONS ====================
+        
+        // All available metrics for conditions
+        const allMetrics = {
+            price: [
+                { value: 'price', label: 'Price', hasParams: false },
+                { value: 'close', label: 'Close', hasParams: false },
+                { value: 'open', label: 'Open', hasParams: false },
+                { value: 'high', label: 'High', hasParams: false },
+                { value: 'low', label: 'Low', hasParams: false },
+                { value: 'volume', label: 'Volume', hasParams: false }
+            ],
+            indicators: [
+                { value: 'RSI', label: 'RSI', hasParams: true, defaultParam: 14 },
+                { value: 'SMA', label: 'SMA', hasParams: true, defaultParam: 20 },
+                { value: 'EMA', label: 'EMA', hasParams: true, defaultParam: 20 },
+                { value: 'MACD', label: 'MACD', hasParams: false },
+                { value: 'MACD_Signal', label: 'MACD Signal', hasParams: false },
+                { value: 'MACD_Histogram', label: 'MACD Histogram', hasParams: false },
+                { value: 'ATR', label: 'ATR', hasParams: true, defaultParam: 14 },
+                { value: 'VWAP', label: 'VWAP', hasParams: false },
+                { value: 'Beta', label: 'Beta', hasParams: false },
+                { value: 'Stochastic_K', label: 'Stochastic %K', hasParams: true, defaultParam: 14 },
+                { value: 'Stochastic_D', label: 'Stochastic %D', hasParams: true, defaultParam: 3 },
+                { value: 'CCI', label: 'CCI', hasParams: true, defaultParam: 20 },
+                { value: 'Williams_R', label: 'Williams %R', hasParams: true, defaultParam: 14 },
+                { value: 'ADX', label: 'ADX', hasParams: true, defaultParam: 14 },
+                { value: 'Bollinger_Upper', label: 'Bollinger Upper', hasParams: true, defaultParam: 20 },
+                { value: 'Bollinger_Middle', label: 'Bollinger Middle', hasParams: true, defaultParam: 20 },
+                { value: 'Bollinger_Lower', label: 'Bollinger Lower', hasParams: true, defaultParam: 20 },
+                { value: 'MFI', label: 'Money Flow Index', hasParams: true, defaultParam: 14 },
+                { value: 'OBV', label: 'On Balance Volume', hasParams: false },
+                { value: 'ROC', label: 'Rate of Change', hasParams: true, defaultParam: 10 }
+            ],
+            gap: [
+                { value: 'gap_up', label: 'Gap Up', hasParams: false },
+                { value: 'gap_up_0pct', label: 'Gap Up 0%', hasParams: false },
+                { value: 'gap_up_1pct', label: 'Gap Up 1%+', hasParams: false },
+                { value: 'gap_down', label: 'Gap Down', hasParams: false },
+                { value: 'gap_down_0pct', label: 'Gap Down 0%', hasParams: false },
+                { value: 'gap_down_1pct', label: 'Gap Down 1%+', hasParams: false }
+            ],
+            change: [
+                { value: 'change_from_open_up', label: 'Change from Open Up', hasParams: false },
+                { value: 'change_from_open_up_1pct', label: 'Change from Open Up 1%+', hasParams: false },
+                { value: 'change_from_open_down', label: 'Change from Open Down', hasParams: false },
+                { value: 'change_from_open_down_1pct', label: 'Change from Open Down 1%+', hasParams: false },
+                { value: 'change_up', label: 'Change Up', hasParams: false },
+                { value: 'change_up_1pct', label: 'Change Up 1%+', hasParams: false },
+                { value: 'change_down', label: 'Change Down', hasParams: false },
+                { value: 'change_down_1pct', label: 'Change Down 1%+', hasParams: false }
+            ],
+            performance: [
+                { value: 'perf_intraday', label: 'Performance Intraday', hasParams: false },
+                { value: 'perf_today', label: 'Performance Today', hasParams: false },
+                { value: 'perf_week', label: 'Performance Week', hasParams: false },
+                { value: 'perf_month', label: 'Performance Month', hasParams: false },
+                { value: 'perf_quarter', label: 'Performance Quarter', hasParams: false },
+                { value: 'perf_year', label: 'Performance Year', hasParams: false },
+                { value: 'perf_5year', label: 'Performance 5 Year', hasParams: false }
+            ],
+            ownership: [
+                { value: 'inst_own', label: 'Institutional Own %', hasParams: false },
+                { value: 'insider_own', label: 'Insider Own %', hasParams: false },
+                { value: 'short_float', label: 'Short Float %', hasParams: false }
+            ]
+        };
+
+        // Flatten metrics for dropdown
+        const flatMetrics = Object.entries(allMetrics).flatMap(([category, items]) => 
+            items.map(item => ({ ...item, category }))
+        );
+
+        // Candlestick Patterns
+        const candlestickPatterns = {
+            bullish: [
+                { id: 'abandoned_baby_bullish', name: 'Abandoned Baby (Bullish)' },
+                { id: 'bullish_engulfing', name: 'Bullish Engulfing' },
+                { id: 'bullish_harami', name: 'Bullish Harami' },
+                { id: 'dragonfly_doji', name: 'Dragonfly Doji' },
+                { id: 'hammer', name: 'Hammer' },
+                { id: 'inverted_hammer', name: 'Inverted Hammer' },
+                { id: 'kicking_bullish', name: 'Kicking (Bullish)' },
+                { id: 'long_lower_shadow', name: 'Long Lower Shadow' },
+                { id: 'marubozu_white', name: 'Marubozu White' },
+                { id: 'morning_star', name: 'Morning Star' },
+                { id: 'spinning_top_white', name: 'Spinning Top (White)' },
+                { id: 'three_white_soldiers', name: 'Three White Soldiers' },
+                { id: 'tri_star_bullish', name: 'Tri-Star (Bullish)' }
+            ],
+            bearish: [
+                { id: 'abandoned_baby_bearish', name: 'Abandoned Baby (Bearish)' },
+                { id: 'bearish_engulfing', name: 'Bearish Engulfing' },
+                { id: 'bearish_harami', name: 'Bearish Harami' },
+                { id: 'evening_star', name: 'Evening Star' },
+                { id: 'gravestone_doji', name: 'Gravestone Doji' },
+                { id: 'hanging_man', name: 'Hanging Man' },
+                { id: 'kicking_bearish', name: 'Kicking (Bearish)' },
+                { id: 'long_upper_shadow', name: 'Long Upper Shadow' },
+                { id: 'marubozu_black', name: 'Marubozu Black' },
+                { id: 'shooting_star', name: 'Shooting Star' },
+                { id: 'spinning_top_black', name: 'Spinning Top (Black)' },
+                { id: 'three_black_crows', name: 'Three Black Crows' },
+                { id: 'tri_star_bearish', name: 'Tri-Star (Bearish)' }
+            ],
+            neutral: [
+                { id: 'doji', name: 'Doji' },
+                { id: 'spinning_top', name: 'Spinning Top' },
+                { id: 'high_wave', name: 'High Wave' }
+            ]
+        };
+
+        // Chart Patterns
+        const chartPatterns = {
+            supportResistance: [
+                { id: 'support_resistance', name: 'Support & Resistance' },
+                { id: 'support_only', name: 'Support Only' },
+                { id: 'resistance_only', name: 'Resistance Only' },
+                { id: 'tl_resistance', name: 'Trendline Resistance' },
+                { id: 'tl_support', name: 'Trendline Support' }
+            ],
+            wedge: [
+                { id: 'falling_wedge', name: 'Falling Wedge' },
+                { id: 'rising_wedge', name: 'Rising Wedge' },
+                { id: 'wedge_up', name: 'Wedge Up' },
+                { id: 'wedge_down', name: 'Wedge Down' }
+            ],
+            channel: [
+                { id: 'channel_up', name: 'Channel Up' },
+                { id: 'channel_down', name: 'Channel Down' },
+                { id: 'channel', name: 'Channel' }
+            ],
+            flag: [
+                { id: 'bullish_flag', name: 'Bullish Flag' },
+                { id: 'bearish_flag', name: 'Bearish Flag' },
+                { id: 'bullish_pennant', name: 'Bullish Pennant' },
+                { id: 'bearish_pennant', name: 'Bearish Pennant' }
+            ],
+            reversal: [
+                { id: 'double_top', name: 'Double Top' },
+                { id: 'double_bottom', name: 'Double Bottom' },
+                { id: 'head_and_shoulders', name: 'Head and Shoulders' },
+                { id: 'head_and_shoulders_inv', name: 'Inverse Head and Shoulders' },
+                { id: 'triple_top', name: 'Triple Top' },
+                { id: 'triple_bottom', name: 'Triple Bottom' },
+                { id: 'cup_and_handle', name: 'Cup and Handle' }
+            ]
+        };
+
+        const fundamentalMetrics = [
+            'PE', 'EPS', 'PS', 'PB', 'PEG', 'PCF', 'PFCF',
+            'ROE', 'ROA', 'ROIC', 'ROC',
+            'DividendYield', 'PayoutRatio',
+            'DebtToEquity', 'DebtToAssets', 'CurrentRatio', 'QuickRatio',
+            'GrossMargin', 'OperatingMargin', 'NetMargin', 'EBITDAMargin',
+            'RevenueGrowth', 'EarningsGrowth', 'EPSGrowth',
+            'BookValue', 'TangibleBookValue'
+        ];
+
+        const operators = ['>', '<', '>=', '<=', '==', '!=', 'crosses_above', 'crosses_below'];
+        const valueTypes = ['number', 'indicator', 'field', 'expression'];
+
+        // ==================== STATE ====================
+        const state = {
+            isExpanded: false,
+            conditions: [],
+            fundamentalConditions: [],
+            selectedCandlesticks: [],
+            selectedChartPatterns: [],
+            templates: [],
+            activeAlerts: [],
+            scanResults: [],
+            conditionId: 0,
+            fundamentalConditionId: 0
+        };
+
+        // ==================== DOM ELEMENTS ====================
+        const elements = {
+            createAlertToggle: document.getElementById('createAlertToggle'),
+            createAlertPanel: document.getElementById('createAlertPanel'),
+            accordionArrow: document.getElementById('accordionArrow'),
+            templateBar: document.getElementById('templateBar'),
+            templateSelect: document.getElementById('templateSelect'),
+            useSavedBtn: document.getElementById('useSavedBtn'),
+            templateBadge: document.getElementById('templateBadge'),
+            conditionsContainer: document.getElementById('conditionsContainer'),
+            emptyConditions: document.getElementById('emptyConditions'),
+            addConditionBtn: document.getElementById('addConditionBtn'),
+            fundamentalConditionsContainer: document.getElementById('fundamentalConditionsContainer'),
+            emptyFundamentals: document.getElementById('emptyFundamentals'),
+            addFundamentalBtn: document.getElementById('addFundamentalBtn'),
+            stockFilters: document.getElementById('stockFilters'),
+            fundamentalMetrics: document.getElementById('fundamentalMetrics'),
+            assetClass: document.getElementById('assetClass'),
+            codeEditor: document.getElementById('codeEditor'),
+            lineNumbers: document.getElementById('lineNumbers'),
+            validationStatus: document.getElementById('validationStatus'),
+            errorPanel: document.getElementById('errorPanel'),
+            errorContent: document.getElementById('errorContent'),
+            runScanBtn: document.getElementById('runScanBtn'),
+            saveTemplateBtn: document.getElementById('saveTemplateBtn'),
+            scheduleBtn: document.getElementById('scheduleBtn'),
+            scanProgress: document.getElementById('scanProgress'),
+            progressBar: document.getElementById('progressBar'),
+            alertsContainer: document.getElementById('alertsContainer'),
+            noAlerts: document.getElementById('noAlerts'),
+            activeAlertsCount: document.getElementById('activeAlertsCount'),
+            scanResultsCount: document.getElementById('scanResultsCount'),
+            scanResultsContainer: document.getElementById('scanResultsContainer'),
+            noResults: document.getElementById('noResults'),
+            alertBadge: document.getElementById('alertBadge'),
+            saveModal: document.getElementById('saveModal'),
+            scheduleModal: document.getElementById('scheduleModal'),
+            notificationConfigModal: document.getElementById('notificationConfigModal'),
+            toastContainer: document.getElementById('toastContainer')
+        };
+
+        // ==================== INITIALIZATION ====================
+        function init() {
+            initPatternSelectors();
+            updateAssetClassUI();
+            
+            elements.assetClass.addEventListener('change', updateAssetClassUI);
+            elements.createAlertToggle.addEventListener('click', toggleAccordion);
+            elements.addConditionBtn.addEventListener('click', addCondition);
+            elements.addFundamentalBtn.addEventListener('click', addFundamentalCondition);
+            
+            // Tab switching
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+            });
+            document.querySelectorAll('.result-tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => switchResultTab(btn.dataset.tab));
+            });
+
+            // Code editor
+            elements.codeEditor.addEventListener('input', updateLineNumbers);
+            document.getElementById('formatBtn').addEventListener('click', formatCode);
+            document.getElementById('validateBtn').addEventListener('click', validateCode);
+            document.getElementById('runSnippetBtn').addEventListener('click', () => showToast('Test run completed', 'success'));
+
+            // Scan & Save
+            elements.runScanBtn.addEventListener('click', runScan);
+            elements.saveTemplateBtn.addEventListener('click', () => showModal('saveModal'));
+            elements.scheduleBtn.addEventListener('click', () => showModal('scheduleModal'));
+
+            // Modal buttons
+            document.getElementById('cancelSaveBtn').addEventListener('click', () => hideModal('saveModal'));
+            document.getElementById('confirmSaveBtn').addEventListener('click', saveTemplate);
+            document.getElementById('cancelScheduleBtn').addEventListener('click', () => hideModal('scheduleModal'));
+            document.getElementById('confirmScheduleBtn').addEventListener('click', () => {
+                hideModal('scheduleModal');
+                showToast('Scan scheduled', 'success');
+            });
+            document.getElementById('configNotificationsBtn').addEventListener('click', () => showModal('notificationConfigModal'));
+            document.getElementById('cancelNotificationConfigBtn').addEventListener('click', () => hideModal('notificationConfigModal'));
+            document.getElementById('saveNotificationConfigBtn').addEventListener('click', () => {
+                hideModal('notificationConfigModal');
+                showToast('Settings saved', 'success');
+            });
+
+            // Alerts
+            document.getElementById('alertSearch').addEventListener('input', renderAlerts);
+            document.getElementById('alertFilter').addEventListener('change', renderAlerts);
+            document.getElementById('dismissAllBtn').addEventListener('click', dismissAllAlerts);
+            document.getElementById('exportAlertsBtn').addEventListener('click', exportAlerts);
+
+            // Templates
+            elements.templateSelect.addEventListener('change', () => {
+                elements.useSavedBtn.disabled = !elements.templateSelect.value;
+            });
+            elements.useSavedBtn.addEventListener('click', applyTemplate);
+
+            // Keyboard shortcuts
+            document.addEventListener('keydown', handleKeyboard);
+
+            // Auto-expand
+            setTimeout(toggleAccordion, 500);
+        }
+
+        // ==================== PATTERN SELECTORS ====================
+        function initPatternSelectors() {
+            renderPatternGrid('bullishCandlesticks', candlestickPatterns.bullish, 'candlestick');
+            renderPatternGrid('bearishCandlesticks', candlestickPatterns.bearish, 'candlestick');
+            renderPatternGrid('neutralCandlesticks', candlestickPatterns.neutral, 'candlestick');
+            
+            renderPatternGrid('supportResistancePatterns', chartPatterns.supportResistance, 'chartPattern');
+            renderPatternGrid('wedgePatterns', chartPatterns.wedge, 'chartPattern');
+            renderPatternGrid('channelPatterns', chartPatterns.channel, 'chartPattern');
+            renderPatternGrid('flagPatterns', chartPatterns.flag, 'chartPattern');
+            renderPatternGrid('reversalPatterns', chartPatterns.reversal, 'chartPattern');
+        }
+
+        function renderPatternGrid(containerId, patterns, type) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = patterns.map(p => `
+                <label class="pattern-item" data-id="${p.id}" data-type="${type}">
+                    <input type="checkbox" onchange="togglePattern('${p.id}', '${type}', this.checked)">
+                    <span class="truncate" title="${p.name}">${p.name}</span>
+                </label>
+            `).join('');
+        }
+
+        function togglePattern(id, type, checked) {
+            const arr = type === 'candlestick' ? state.selectedCandlesticks : state.selectedChartPatterns;
+            if (checked) {
+                if (!arr.includes(id)) arr.push(id);
+            } else {
+                const idx = arr.indexOf(id);
+                if (idx > -1) arr.splice(idx, 1);
+            }
+            updatePatternCounts();
+            generateCodeFromConditions();
+        }
+
+        function updatePatternCounts() {
+            document.getElementById('candlestickCount').textContent = `${state.selectedCandlesticks.length} selected`;
+            document.getElementById('chartPatternCount').textContent = `${state.selectedChartPatterns.length} selected`;
+        }
+
+        function selectAllCandlesticks(type) {
+            const patterns = type === 'all' 
+                ? [...candlestickPatterns.bullish, ...candlestickPatterns.bearish, ...candlestickPatterns.neutral]
+                : type === 'bullish' ? candlestickPatterns.bullish : candlestickPatterns.bearish;
+            
+            patterns.forEach(p => {
+                if (!state.selectedCandlesticks.includes(p.id)) {
+                    state.selectedCandlesticks.push(p.id);
+                }
+                const cb = document.querySelector(`[data-id="${p.id}"][data-type="candlestick"] input`);
+                if (cb) cb.checked = true;
+            });
+            updatePatternCounts();
+            generateCodeFromConditions();
+        }
+
+        function clearAllCandlesticks() {
+            state.selectedCandlesticks = [];
+            document.querySelectorAll('[data-type="candlestick"] input').forEach(cb => cb.checked = false);
+            updatePatternCounts();
+            generateCodeFromConditions();
+        }
+
+        function selectAllChartPatterns() {
+            Object.values(chartPatterns).flat().forEach(p => {
+                if (!state.selectedChartPatterns.includes(p.id)) {
+                    state.selectedChartPatterns.push(p.id);
+                }
+                const cb = document.querySelector(`[data-id="${p.id}"][data-type="chartPattern"] input`);
+                if (cb) cb.checked = true;
+            });
+            updatePatternCounts();
+            generateCodeFromConditions();
+        }
+
+        function clearAllChartPatterns() {
+            state.selectedChartPatterns = [];
+            document.querySelectorAll('[data-type="chartPattern"] input').forEach(cb => cb.checked = false);
+            updatePatternCounts();
+            generateCodeFromConditions();
+        }
+
+        function toggleCollapsible(header) {
+            const content = header.nextElementSibling;
+            const arrow = header.querySelector('.collapsible-arrow');
+            content.classList.toggle('open');
+            arrow.style.transform = content.classList.contains('open') ? 'rotate(180deg)' : 'rotate(0deg)';
+        }
+
+        // ==================== ASSET CLASS UI ====================
+        function updateAssetClassUI() {
+            const isStocks = elements.assetClass.value === 'stocks';
+            elements.stockFilters.style.display = isStocks ? 'block' : 'none';
+            elements.fundamentalMetrics.style.display = isStocks ? 'block' : 'none';
+        }
+
+        // ==================== ACCORDION ====================
+        function toggleAccordion() {
+            state.isExpanded = !state.isExpanded;
+            elements.accordionArrow.style.transform = state.isExpanded ? 'rotate(90deg)' : 'rotate(0deg)';
+            
+            if (state.isExpanded) {
+                elements.createAlertPanel.classList.remove('hidden');
+                elements.createAlertPanel.classList.add('expand-animation');
+                elements.templateBar.classList.remove('hidden');
+            } else {
+                elements.createAlertPanel.classList.add('hidden');
+                elements.templateBar.classList.add('hidden');
+            }
+        }
+
+        // ==================== TABS ====================
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-btn').forEach(b => {
+                b.classList.remove('active', 'border-blue-500', 'text-blue-400');
+                b.classList.add('border-transparent', 'text-gray-400');
+            });
+            document.querySelector(`[data-tab="${tabName}"]`).classList.add('active', 'border-blue-500', 'text-blue-400');
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+            document.getElementById(tabName + 'Tab').classList.remove('hidden');
+        }
+
+        function switchResultTab(tabName) {
+            document.querySelectorAll('.result-tab-btn').forEach(b => {
+                b.classList.remove('active', 'border-blue-500', 'text-blue-400');
+                b.classList.add('border-transparent', 'text-gray-400');
+            });
+            document.querySelector(`.result-tab-btn[data-tab="${tabName}"]`).classList.add('active', 'border-blue-500', 'text-blue-400');
+            document.querySelectorAll('.result-tab-content').forEach(c => c.classList.add('hidden'));
+            document.getElementById(tabName + 'Tab').classList.remove('hidden');
+        }
+
+        // ==================== ADVANCED CONDITIONS ====================
+        function addCondition() {
+            state.conditionId++;
+            state.conditions.push({
+                id: state.conditionId,
+                logic: state.conditions.length > 0 ? 'AND' : null,
+                leftMetric: 'close',
+                leftParam: null,
+                operator: '>',
+                valueType: 'number',
+                rightValue: 0,
+                rightMetric: 'SMA',
+                rightParam: 20,
+                rightField: 'close',
+                rightExpression: ''
+            });
+            renderConditions();
+        }
+
+        function getMetricInfo(metricValue) {
+            return flatMetrics.find(m => m.value === metricValue) || { hasParams: false };
+        }
+
+        function buildMetricOptions(selectedValue) {
+            let html = '';
+            Object.entries(allMetrics).forEach(([category, items]) => {
+                const categoryLabel = category.charAt(0).toUpperCase() + category.slice(1);
+                html += `<optgroup label="${categoryLabel}">`;
+                items.forEach(item => {
+                    html += `<option value="${item.value}" ${item.value === selectedValue ? 'selected' : ''}>${item.label}</option>`;
+                });
+                html += '</optgroup>';
+            });
+            return html;
+        }
+
+        function renderConditions() {
+            if (state.conditions.length === 0) {
+                elements.conditionsContainer.innerHTML = '';
+                elements.emptyConditions.classList.remove('hidden');
+                return;
+            }
+
+            elements.emptyConditions.classList.add('hidden');
+            elements.conditionsContainer.innerHTML = state.conditions.map((c, i) => {
+                const leftMetricInfo = getMetricInfo(c.leftMetric);
+                const rightMetricInfo = getMetricInfo(c.rightMetric);
+                
+                return `
+                <div class="condition-row" data-id="${c.id}">
+                    ${i > 0 ? `
+                        <div class="mb-2">
+                            <select class="logic-select bg-blue-900/30 border border-blue-700/50 rounded px-3 py-1 text-xs text-blue-400 font-medium" data-id="${c.id}">
+                                <option value="AND" ${c.logic === 'AND' ? 'selected' : ''}>AND</option>
+                                <option value="OR" ${c.logic === 'OR' ? 'selected' : ''}>OR</option>
+                            </select>
+                        </div>
+                    ` : ''}
+                    
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <!-- Left Side: Metric Selection -->
+                        <div class="flex items-center gap-1 bg-[#0d0f14] rounded-lg p-1 border border-gray-700">
+                            <select class="left-metric-select advanced-select bg-transparent border-0 text-sm text-cyan-400 focus:ring-0 outline-none" data-id="${c.id}">
+                                ${buildMetricOptions(c.leftMetric)}
+                            </select>
+                            ${leftMetricInfo.hasParams ? `
+                                <span class="text-gray-500">(</span>
+                                <input type="number" class="left-param-input param-input bg-[#1a1d29] border border-gray-600 rounded text-sm text-center" value="${c.leftParam || leftMetricInfo.defaultParam || 14}" data-id="${c.id}">
+                                <span class="text-gray-500">)</span>
+                            ` : ''}
+                        </div>
+                        
+                        <!-- Operator -->
+                        <select class="operator-select bg-[#0d0f14] border border-gray-700 rounded-lg px-2 py-1.5 text-sm text-yellow-400" data-id="${c.id}">
+                            ${operators.map(o => `<option value="${o}" ${c.operator === o ? 'selected' : ''}>${o}</option>`).join('')}
+                        </select>
+                        
+                        <!-- Right Side: Value Type Selection -->
+                        <div class="flex items-center gap-1 bg-[#0d0f14] rounded-lg p-1 border border-gray-700">
+                            <select class="value-type-select bg-transparent border-0 text-sm text-purple-400 focus:ring-0 outline-none" data-id="${c.id}">
+                                <option value="number" ${c.valueType === 'number' ? 'selected' : ''}>Number</option>
+                                <option value="indicator" ${c.valueType === 'indicator' ? 'selected' : ''}>Indicator</option>
+                                <option value="field" ${c.valueType === 'field' ? 'selected' : ''}>Field</option>
+                                <option value="expression" ${c.valueType === 'expression' ? 'selected' : ''}>Expression</option>
+                            </select>
+                            
+                            <!-- Dynamic right value based on type -->
+                            <div class="right-value-container flex items-center gap-1" data-id="${c.id}">
+                                ${renderRightValue(c)}
+                            </div>
+                        </div>
+                        
+                        <!-- Remove Button -->
+                        <button class="remove-condition p-1.5 text-red-400 hover:bg-red-900/30 rounded-lg transition" data-id="${c.id}" title="Remove condition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                </div>
+            `}).join('');
+
+            attachConditionListeners();
+            generateCodeFromConditions();
+        }
+
+        function renderRightValue(condition) {
+            const c = condition;
+            const rightMetricInfo = getMetricInfo(c.rightMetric);
+            
+            switch (c.valueType) {
+                case 'number':
+                    return `<input type="number" class="right-number-input bg-[#1a1d29] border border-gray-600 rounded px-2 py-1 text-sm w-20" value="${c.rightValue || 0}" step="0.01" data-id="${c.id}">`;
+                
+                case 'indicator':
+                    return `
+                        <select class="right-indicator-select advanced-select bg-transparent border-0 text-sm text-cyan-400 focus:ring-0 outline-none" data-id="${c.id}">
+                            ${allMetrics.indicators.map(ind => `<option value="${ind.value}" ${c.rightMetric === ind.value ? 'selected' : ''}>${ind.label}</option>`).join('')}
+                        </select>
+                        ${rightMetricInfo.hasParams ? `
+                            <span class="text-gray-500">(</span>
+                            <input type="number" class="right-param-input param-input bg-[#1a1d29] border border-gray-600 rounded text-sm text-center" value="${c.rightParam || rightMetricInfo.defaultParam || 14}" data-id="${c.id}">
+                            <span class="text-gray-500">)</span>
+                        ` : ''}
+                    `;
+                
+                case 'field':
+                    return `
+                        <select class="right-field-select advanced-select bg-transparent border-0 text-sm text-cyan-400 focus:ring-0 outline-none" data-id="${c.id}">
+                            ${allMetrics.price.map(f => `<option value="${f.value}" ${c.rightField === f.value ? 'selected' : ''}>${f.label}</option>`).join('')}
+                        </select>
+                    `;
+                
+                case 'expression':
+                    return `<input type="text" class="right-expression-input bg-[#1a1d29] border border-gray-600 rounded px-2 py-1 text-sm w-32 mono" value="${c.rightExpression || ''}" placeholder="e.g., high * 0.95" data-id="${c.id}">`;
+                
+                default:
+                    return '';
+            }
+        }
+
+        function attachConditionListeners() {
+            // Remove condition
+            document.querySelectorAll('.remove-condition').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = parseInt(btn.dataset.id);
+                    state.conditions = state.conditions.filter(c => c.id !== id);
+                    if (state.conditions.length > 0) state.conditions[0].logic = null;
+                    renderConditions();
+                    showToast('Condition removed', 'info');
+                });
+            });
+
+            // Logic select
+            document.querySelectorAll('.logic-select').forEach(sel => {
+                sel.addEventListener('change', () => {
+                    const c = state.conditions.find(c => c.id === parseInt(sel.dataset.id));
+                    if (c) c.logic = sel.value;
+                    generateCodeFromConditions();
+                });
+            });
+
+            // Left metric select
+            document.querySelectorAll('.left-metric-select').forEach(sel => {
+                sel.addEventListener('change', () => {
+                    const c = state.conditions.find(c => c.id === parseInt(sel.dataset.id));
+                    if (c) {
+                        c.leftMetric = sel.value;
+                        const info = getMetricInfo(sel.value);
+                        c.leftParam = info.hasParams ? (info.defaultParam || 14) : null;
+                        renderConditions();
+                    }
+                });
+            });
+
+            // Left param input
+            document.querySelectorAll('.left-param-input').forEach(inp => {
+                inp.addEventListener('input', () => {
+                    const c = state.conditions.find(c => c.id === parseInt(inp.dataset.id));
+                    if (c) c.leftParam = parseInt(inp.value) || 14;
+                    generateCodeFromConditions();
+                });
+            });
+
+            // Operator select
+            document.querySelectorAll('.operator-select').forEach(sel => {
+                sel.addEventListener('change', () => {
+                    const c = state.conditions.find(c => c.id === parseInt(sel.dataset.id));
+                    if (c) c.operator = sel.value;
+                    generateCodeFromConditions();
+                });
+            });
+
+            // Value type select
+            document.querySelectorAll('.value-type-select').forEach(sel => {
+                sel.addEventListener('change', () => {
+                    const c = state.conditions.find(c => c.id === parseInt(sel.dataset.id));
+                    if (c) {
+                        c.valueType = sel.value;
+                        // Reset defaults based on type
+                        if (sel.value === 'indicator') {
+                            c.rightMetric = 'SMA';
+                            c.rightParam = 20;
+                        } else if (sel.value === 'field') {
+                            c.rightField = 'close';
+                        }
+                        renderConditions();
+                    }
+                });
+            });
+
+            // Right number input
+            document.querySelectorAll('.right-number-input').forEach(inp => {
+                inp.addEventListener('input', () => {
+                    const c = state.conditions.find(c => c.id === parseInt(inp.dataset.id));
+                    if (c) c.rightValue = parseFloat(inp.value) || 0;
+                    generateCodeFromConditions();
+                });
+            });
+
+            // Right indicator select
+            document.querySelectorAll('.right-indicator-select').forEach(sel => {
+                sel.addEventListener('change', () => {
+                    const c = state.conditions.find(c => c.id === parseInt(sel.dataset.id));
+                    if (c) {
+                        c.rightMetric = sel.value;
+                        const info = getMetricInfo(sel.value);
+                        c.rightParam = info.hasParams ? (info.defaultParam || 14) : null;
+                        renderConditions();
+                    }
+                });
+            });
+
+            // Right param input
+            document.querySelectorAll('.right-param-input').forEach(inp => {
+                inp.addEventListener('input', () => {
+                    const c = state.conditions.find(c => c.id === parseInt(inp.dataset.id));
+                    if (c) c.rightParam = parseInt(inp.value) || 14;
+                    generateCodeFromConditions();
+                });
+            });
+
+            // Right field select
+            document.querySelectorAll('.right-field-select').forEach(sel => {
+                sel.addEventListener('change', () => {
+                    const c = state.conditions.find(c => c.id === parseInt(sel.dataset.id));
+                    if (c) c.rightField = sel.value;
+                    generateCodeFromConditions();
+                });
+            });
+
+            // Right expression input
+            document.querySelectorAll('.right-expression-input').forEach(inp => {
+                inp.addEventListener('input', () => {
+                    const c = state.conditions.find(c => c.id === parseInt(inp.dataset.id));
+                    if (c) c.rightExpression = inp.value;
+                    generateCodeFromConditions();
+                });
+            });
+        }
+
+        // ==================== FUNDAMENTAL CONDITIONS ====================
+        function addFundamentalCondition() {
+            state.fundamentalConditionId++;
+            state.fundamentalConditions.push({
+                id: state.fundamentalConditionId,
+                logic: state.fundamentalConditions.length > 0 ? 'AND' : null,
+                metric: 'PE',
+                operator: '<',
+                value: 25
+            });
+            renderFundamentalConditions();
+        }
+
+        function renderFundamentalConditions() {
+            if (state.fundamentalConditions.length === 0) {
+                elements.fundamentalConditionsContainer.innerHTML = '';
+                elements.emptyFundamentals.classList.remove('hidden');
+                return;
+            }
+
+            elements.emptyFundamentals.classList.add('hidden');
+            elements.fundamentalConditionsContainer.innerHTML = state.fundamentalConditions.map((c, i) => `
+                <div class="condition-row border-emerald-800/30" data-id="${c.id}">
+                    ${i > 0 ? `
+                        <div class="mb-2">
+                            <select class="fund-logic-select bg-emerald-900/30 border border-emerald-700/50 rounded px-3 py-1 text-xs text-emerald-400 font-medium" data-id="${c.id}">
+                                <option value="AND" ${c.logic === 'AND' ? 'selected' : ''}>AND</option>
+                                <option value="OR" ${c.logic === 'OR' ? 'selected' : ''}>OR</option>
+                            </select>
+                        </div>
+                    ` : ''}
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <select class="fund-metric-select bg-[#0d0f14] border border-emerald-700/50 rounded-lg px-3 py-1.5 text-sm text-emerald-400" data-id="${c.id}">
+                            ${fundamentalMetrics.map(m => `<option value="${m}" ${c.metric === m ? 'selected' : ''}>${m}</option>`).join('')}
+                        </select>
+                        <select class="fund-operator-select bg-[#0d0f14] border border-gray-700 rounded-lg px-2 py-1.5 text-sm" data-id="${c.id}">
+                            ${operators.slice(0, 6).map(o => `<option value="${o}" ${c.operator === o ? 'selected' : ''}>${o}</option>`).join('')}
+                        </select>
+                        <input type="number" class="fund-value-input bg-[#0d0f14] border border-gray-700 rounded-lg px-3 py-1.5 text-sm w-24" value="${c.value || ''}" step="0.01" data-id="${c.id}">
+                        <button class="remove-fund-condition p-1.5 text-red-400 hover:bg-red-900/30 rounded-lg transition" data-id="${c.id}">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+
+            attachFundamentalListeners();
+            generateCodeFromConditions();
+        }
+
+        function attachFundamentalListeners() {
+            document.querySelectorAll('.remove-fund-condition').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.fundamentalConditions = state.fundamentalConditions.filter(c => c.id !== parseInt(btn.dataset.id));
+                    if (state.fundamentalConditions.length > 0) state.fundamentalConditions[0].logic = null;
+                    renderFundamentalConditions();
+                });
+            });
+
+            document.querySelectorAll('.fund-metric-select, .fund-operator-select, .fund-logic-select').forEach(sel => {
+                sel.addEventListener('change', () => {
+                    const c = state.fundamentalConditions.find(c => c.id === parseInt(sel.dataset.id));
+                    if (c) {
+                        if (sel.classList.contains('fund-metric-select')) c.metric = sel.value;
+                        if (sel.classList.contains('fund-operator-select')) c.operator = sel.value;
+                        if (sel.classList.contains('fund-logic-select')) c.logic = sel.value;
+                        generateCodeFromConditions();
+                    }
+                });
+            });
+
+            document.querySelectorAll('.fund-value-input').forEach(inp => {
+                inp.addEventListener('input', () => {
+                    const c = state.fundamentalConditions.find(c => c.id === parseInt(inp.dataset.id));
+                    if (c) {
+                        c.value = inp.value;
+                        generateCodeFromConditions();
+                    }
+                });
+            });
+        }
+
+        // ==================== CODE GENERATION ====================
+        function formatMetricWithParam(metric, param) {
+            const info = getMetricInfo(metric);
+            if (info.hasParams && param) {
+                return `${metric}(${param})`;
+            }
+            return metric;
+        }
+
+        function formatRightSide(condition) {
+            switch (condition.valueType) {
+                case 'number':
+                    return condition.rightValue || 0;
+                case 'indicator':
+                    return formatMetricWithParam(condition.rightMetric, condition.rightParam);
+                case 'field':
+                    return condition.rightField;
+                case 'expression':
+                    return condition.rightExpression || '0';
+                default:
+                    return '0';
+            }
+        }
+
+        function generateCodeFromConditions() {
+            let code = '// ProScanner DSL - Generated\n\n';
+            let defs = [];
+            let conditions = [];
+            let idx = 0;
+
+            // Technical conditions
+            state.conditions.forEach((c) => {
+                idx++;
+                const varName = `cond${idx}`;
+                const left = formatMetricWithParam(c.leftMetric, c.leftParam);
+                const right = formatRightSide(c);
+                defs.push(`def ${varName} = ${left} ${c.operator} ${right};`);
+                conditions.push({ name: varName, logic: c.logic });
+            });
+
+            // Fundamental conditions
+            state.fundamentalConditions.forEach((c) => {
+                idx++;
+                const varName = `fund${idx}`;
+                defs.push(`def ${varName} = ${c.metric}() ${c.operator} ${c.value || 0};`);
+                conditions.push({ name: varName, logic: c.logic });
+            });
+
+            // Candlestick patterns
+            if (state.selectedCandlesticks.length > 0) {
+                idx++;
+                const patterns = state.selectedCandlesticks.map(id => `${id}()`).join(' OR ');
+                defs.push(`def candlePatterns = ${patterns};`);
+                conditions.push({ name: 'candlePatterns', logic: 'AND' });
+            }
+
+            // Chart patterns
+            if (state.selectedChartPatterns.length > 0) {
+                idx++;
+                const patterns = state.selectedChartPatterns.map(id => `${id}()`).join(' OR ');
+                defs.push(`def chartPatterns = ${patterns};`);
+                conditions.push({ name: 'chartPatterns', logic: 'AND' });
+            }
+
+            code += defs.join('\n') + '\n\n';
+
+            if (conditions.length > 0) {
+                let scanCond = conditions.map((c, i) => i === 0 ? c.name : `${c.logic} ${c.name}`).join(' ');
+                code += `scan(${scanCond}, {\n  symbols: 'ALL',\n  limit: 100\n});`;
+            }
+
+            elements.codeEditor.value = code;
+            updateLineNumbers();
+        }
+
+        // ==================== CODE EDITOR ====================
+        function updateLineNumbers() {
+            const lines = elements.codeEditor.value.split('\n').length;
+            elements.lineNumbers.innerHTML = Array.from({ length: lines }, (_, i) => `<div>${i + 1}</div>`).join('');
+        }
+
+        function formatCode() {
+            let code = elements.codeEditor.value;
+            code = code.replace(/\s*;\s*/g, ';\n');
+            code = code.replace(/\{\s*/g, '{\n  ');
+            code = code.replace(/\s*\}/g, '\n}');
+            elements.codeEditor.value = code;
+            updateLineNumbers();
+            showToast('Code formatted', 'success');
+        }
+
+        function validateCode() {
+            const code = elements.codeEditor.value.trim();
+            if (!code.includes('scan(')) {
+                elements.errorPanel.classList.remove('hidden');
+                elements.errorContent.textContent = 'Missing scan() invocation';
+                elements.validationStatus.innerHTML = '<span class="w-2 h-2 bg-red-500 rounded-full"></span><span class="text-red-400">Error</span>';
+            } else {
+                elements.errorPanel.classList.add('hidden');
+                elements.validationStatus.innerHTML = '<span class="w-2 h-2 bg-green-500 rounded-full"></span><span class="text-green-400">Valid</span>';
+                showToast('Code is valid', 'success');
+            }
+        }
+
+        // ==================== SCAN ====================
+        async function runScan() {
+            elements.runScanBtn.disabled = true;
+            elements.scanProgress.classList.remove('hidden');
+            
+            for (let i = 0; i <= 100; i += 10) {
+                elements.progressBar.style.width = `${i}%`;
+                await new Promise(r => setTimeout(r, 150));
+            }
+
+            const symbols = ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA', 'META', 'TSLA', 'AMD'];
+            const results = symbols.slice(0, Math.floor(Math.random() * 5) + 2).map(symbol => ({
+                symbol,
+                price: (Math.random() * 500 + 50).toFixed(2),
+                change: ((Math.random() - 0.3) * 10).toFixed(2)
+            }));
+
+            state.scanResults = results;
+            renderScanResults();
+
+            results.forEach(r => {
+                state.activeAlerts.unshift({
+                    alertId: `alert_${Date.now()}_${r.symbol}`,
+                    symbol: r.symbol,
+                    message: `${r.symbol} triggered at $${r.price}`,
+                    price: parseFloat(r.price),
+                    change: parseFloat(r.change),
+                    timestamp: new Date().toISOString(),
+                    status: 'active'
+                });
+            });
+
+            renderAlerts();
+            updateAlertBadge();
+
+            elements.scanProgress.classList.add('hidden');
+            elements.runScanBtn.disabled = false;
+            elements.progressBar.style.width = '0%';
+
+            showToast(`Scan complete - ${results.length} matches`, 'success');
+        }
+
+        function renderScanResults() {
+            if (state.scanResults.length === 0) {
+                document.getElementById('noResults').classList.remove('hidden');
+                elements.scanResultsCount.textContent = '0';
+                return;
+            }
+
+            document.getElementById('noResults').classList.add('hidden');
+            elements.scanResultsCount.textContent = state.scanResults.length;
+
+            elements.scanResultsContainer.innerHTML = state.scanResults.map(r => `
+                <div class="bg-[#12151c] rounded-lg p-3 border border-gray-800 flex items-center justify-between">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 bg-[#1a1d29] rounded-lg flex items-center justify-center font-bold text-blue-400">${r.symbol.slice(0, 2)}</div>
+                        <div>
+                            <div class="font-medium">${r.symbol}</div>
+                            <div class="text-sm text-gray-500">$${r.price}</div>
+                        </div>
+                    </div>
+                    <div class="${parseFloat(r.change) >= 0 ? 'text-green-400' : 'text-red-400'} font-medium">
+                        ${parseFloat(r.change) >= 0 ? '+' : ''}${r.change}%
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ==================== ALERTS ====================
+        function renderAlerts() {
+            const search = document.getElementById('alertSearch').value.toLowerCase();
+            const filter = document.getElementById('alertFilter').value;
+
+            let filtered = state.activeAlerts.filter(a => {
+                if (search && !a.symbol.toLowerCase().includes(search)) return false;
+                if (filter === 'active' && a.status !== 'active') return false;
+                if (filter === 'snoozed' && a.status !== 'snoozed') return false;
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                elements.noAlerts.classList.remove('hidden');
+                elements.alertsContainer.innerHTML = '';
+            } else {
+                elements.noAlerts.classList.add('hidden');
+                elements.alertsContainer.innerHTML = filtered.map(a => `
+                    <div class="bg-[#12151c] rounded-lg p-3 border border-gray-800 ${a.status === 'snoozed' ? 'opacity-50' : ''}">
+                        <div class="flex items-start justify-between">
+                            <div class="flex items-start gap-3">
+                                <div class="w-10 h-10 bg-gradient-to-br from-blue-600 to-blue-800 rounded-lg flex items-center justify-center font-bold text-sm">${a.symbol.slice(0, 2)}</div>
+                                <div>
+                                    <div class="font-medium">${a.symbol} <span class="${a.change >= 0 ? 'text-green-400' : 'text-red-400'} text-sm">$${a.price.toFixed(2)}</span></div>
+                                    <p class="text-sm text-gray-400">${a.message}</p>
+                                </div>
+                            </div>
+                            <div class="flex gap-1">
+                                <button onclick="snoozeAlert('${a.alertId}')" class="p-1 hover:bg-gray-800 rounded" title="Snooze">
+                                    <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                </button>
+                                <button onclick="dismissAlert('${a.alertId}')" class="p-1 hover:bg-gray-800 rounded" title="Dismiss">
+                                    <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            elements.activeAlertsCount.textContent = state.activeAlerts.filter(a => a.status === 'active').length;
+        }
+
+        function snoozeAlert(id) {
+            const a = state.activeAlerts.find(a => a.alertId === id);
+            if (a) {
+                a.status = 'snoozed';
+                renderAlerts();
+                showToast(`${a.symbol} snoozed`, 'info');
+            }
+        }
+
+        function dismissAlert(id) {
+            state.activeAlerts = state.activeAlerts.filter(a => a.alertId !== id);
+            renderAlerts();
+            updateAlertBadge();
+        }
+
+        function dismissAllAlerts() {
+            if (state.activeAlerts.length && confirm('Dismiss all alerts?')) {
+                state.activeAlerts = [];
+                renderAlerts();
+                updateAlertBadge();
+                showToast('All alerts dismissed', 'info');
+            }
+        }
+
+        function exportAlerts() {
+            const csv = ['Symbol,Message,Price,Change,Time'].concat(
+                state.activeAlerts.map(a => `${a.symbol},"${a.message}",${a.price},${a.change},${a.timestamp}`)
+            ).join('\n');
+            
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `alerts_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            showToast('Alerts exported', 'success');
+        }
+
+        function updateAlertBadge() {
+            const count = state.activeAlerts.filter(a => a.status === 'active').length;
+            elements.alertBadge.textContent = count;
+            elements.alertBadge.classList.toggle('hidden', count === 0);
+        }
+
+        // ==================== TEMPLATES ====================
+        function applyTemplate() {
+            const template = state.templates.find(t => t.id === elements.templateSelect.value);
+            if (!template) return;
+
+            if (document.getElementById('applyParams').checked) {
+                document.getElementById('assetClass').value = template.assetClass || 'stocks';
+                updateAssetClassUI();
+                state.conditions = [...(template.conditions || [])];
+                state.fundamentalConditions = [...(template.fundamentalConditions || [])];
+                state.selectedCandlesticks = [...(template.candlesticks || [])];
+                state.selectedChartPatterns = [...(template.chartPatterns || [])];
+                renderConditions();
+                renderFundamentalConditions();
+                updatePatternCounts();
+            }
+
+            if (document.getElementById('applyCode').checked && template.code) {
+                elements.codeEditor.value = template.code;
+                updateLineNumbers();
+            }
+
+            elements.templateBadge.classList.remove('hidden');
+            setTimeout(() => elements.templateBadge.classList.add('hidden'), 3000);
+            showToast('Template applied', 'success');
+        }
+
+        function saveTemplate() {
+            const name = document.getElementById('templateName').value.trim();
+            if (!name) {
+                document.getElementById('templateNameError').classList.remove('hidden');
+                return;
+            }
+
+            const template = {
+                id: `tmpl_${Date.now()}`,
+                name,
+                description: document.getElementById('templateDescription').value,
+                assetClass: document.getElementById('assetClass').value,
+                conditions: [...state.conditions],
+                fundamentalConditions: [...state.fundamentalConditions],
+                candlesticks: [...state.selectedCandlesticks],
+                chartPatterns: [...state.selectedChartPatterns],
+                code: elements.codeEditor.value
+            };
+
+            state.templates.push(template);
+            populateTemplateSelect();
+            hideModal('saveModal');
+            document.getElementById('templateName').value = '';
+            document.getElementById('templateDescription').value = '';
+            showToast(`Template "${name}" saved`, 'success');
+        }
+
+        function populateTemplateSelect() {
+            elements.templateSelect.innerHTML = '<option value="">Select a saved template...</option>' +
+                state.templates.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+        }
+
+        // ==================== MODALS ====================
+        function showModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+            document.getElementById(id).classList.add('flex');
+        }
+
+        function hideModal(id) {
+            document.getElementById(id).classList.add('hidden');
+            document.getElementById(id).classList.remove('flex');
+        }
+
+        // ==================== TOAST ====================
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `toast-animate px-4 py-3 rounded-lg shadow-lg border ${
+                type === 'success' ? 'bg-green-900/90 border-green-700 text-green-100' :
+                type === 'error' ? 'bg-red-900/90 border-red-700 text-red-100' :
+                'bg-gray-800/90 border-gray-700 text-gray-100'
+            }`;
+            toast.textContent = message;
+            elements.toastContainer.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // ==================== KEYBOARD SHORTCUTS ====================
+        function handleKeyboard(e) {
+            if (e.ctrlKey && e.key === 'Enter') {
+                e.preventDefault();
+                runScan();
+            }
+            if (e.ctrlKey && e.key === 's') {
+                e.preventDefault();
+                showModal('saveModal');
+            }
+            if (e.ctrlKey && e.key === 'n') {
+                e.preventDefault();
+                toggleAccordion();
+            }
+            if (e.key === 'Escape') {
+                hideModal('saveModal');
+                hideModal('scheduleModal');
+                hideModal('notificationConfigModal');
+            }
+        }
+
+        // Make functions global
+        window.togglePattern = togglePattern;
+        window.selectAllCandlesticks = selectAllCandlesticks;
+        window.clearAllCandlesticks = clearAllCandlesticks;
+        window.selectAllChartPatterns = selectAllChartPatterns;
+        window.clearAllChartPatterns = clearAllChartPatterns;
+        window.toggleCollapsible = toggleCollapsible;
+        window.snoozeAlert = snoozeAlert;
+        window.dismissAlert = dismissAlert;
+
+        // Initialize
+        init();
+    </script>
+</body>
+</html>

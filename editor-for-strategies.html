@@ -1,0 +1,649 @@
+
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RustScript IDE</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --bg-primary:#0a0e14;
+  --bg-secondary:#0d1117;
+  --bg-tertiary:#151b23;
+  --bg-elevated:#1a2030;
+  --bg-hover:#1c2333;
+  --bg-active:#243044;
+  --border-color:#1e2738;
+  --text-primary:#e2e8f0;
+  --text-secondary:#8892a4;
+  --text-muted:#4a5568;
+  --accent:#4da6ff;
+  --accent-hover:#6db8ff;
+  --accent-dim:rgba(77,166,255,0.12);
+  --success:#34d399;
+  --warning:#fbbf24;
+  --danger:#f87171;
+  --purple:#a78bfa;
+  --cyan:#22d3ee;
+  --scrollbar-bg:transparent;
+  --scrollbar-thumb:#1e2738;
+  --radius:8px;
+  --radius-sm:6px;
+  --radius-lg:12px;
+  --transition:0.2s cubic-bezier(0.4,0,0.2,1);
+}
+body{font-family:'Inter','SF Pro Display',-apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg-primary);color:var(--text-primary);height:100vh;overflow:hidden;display:flex;flex-direction:column;}
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--scrollbar-thumb);border-radius:3px;}
+::-webkit-scrollbar-thumb:hover{background:var(--text-muted);}
+::selection{background:var(--accent-dim);color:var(--accent);}
+
+.top-bar{display:flex;align-items:center;justify-content:space-between;height:42px;background:var(--bg-secondary);border-bottom:1px solid var(--border-color);padding:0 6px;flex-shrink:0;z-index:100;gap:4px;}
+.top-bar-left,.top-bar-right{display:flex;align-items:center;gap:3px;}
+
+.icon-btn{width:32px;height:32px;border:none;background:transparent;color:var(--text-secondary);cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:var(--radius-sm);transition:var(--transition);flex-shrink:0;}
+.icon-btn:hover{background:var(--bg-hover);color:var(--text-primary);}
+.icon-btn.active{background:var(--accent-dim);color:var(--accent);}
+.icon-btn svg{width:16px;height:16px;}
+
+.action-btn{padding:5px 11px;border:1px solid var(--border-color);border-radius:var(--radius-sm);background:var(--bg-tertiary);color:var(--text-secondary);font-size:11px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:5px;transition:var(--transition);white-space:nowrap;font-family:inherit;}
+.action-btn:hover{border-color:var(--text-muted);color:var(--text-primary);background:var(--bg-hover);}
+.action-btn.compile{border-color:color-mix(in srgb,var(--success) 40%,transparent);color:var(--success);}
+.action-btn.compile:hover{background:color-mix(in srgb,var(--success) 8%,transparent);border-color:var(--success);}
+.action-btn.save{border-color:color-mix(in srgb,var(--accent) 40%,transparent);color:var(--accent);}
+.action-btn.save:hover{background:color-mix(in srgb,var(--accent) 8%,transparent);border-color:var(--accent);}
+.action-btn.chart{border-color:color-mix(in srgb,var(--purple) 40%,transparent);color:var(--purple);}
+.action-btn.chart:hover{background:color-mix(in srgb,var(--purple) 8%,transparent);border-color:var(--purple);}
+
+.sep{width:1px;height:18px;background:var(--border-color);margin:0 3px;flex-shrink:0;}
+
+.theme-dropdown-wrap{position:relative;}
+.theme-dropdown{position:absolute;top:calc(100% + 8px);right:0;background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius-lg);padding:6px;min-width:220px;display:none;z-index:999;box-shadow:0 16px 48px rgba(0,0,0,0.5);max-height:400px;overflow-y:auto;}
+.theme-dropdown.show{display:block;}
+.theme-option{padding:8px 12px;border-radius:var(--radius-sm);cursor:pointer;font-size:12px;color:var(--text-secondary);display:flex;align-items:center;gap:10px;transition:var(--transition);}
+.theme-option:hover{background:var(--bg-hover);color:var(--text-primary);}
+.theme-option.active{background:var(--accent-dim);color:var(--accent);}
+.theme-preview{display:flex;gap:2px;flex-shrink:0;border-radius:4px;overflow:hidden;border:1px solid rgba(255,255,255,0.08);width:40px;height:22px;}
+.theme-preview-bg{flex:2;}
+.theme-preview-side{flex:1;display:flex;flex-direction:column;gap:1px;}
+.theme-preview-line{height:3px;border-radius:1px;margin:1px 1px 0;}
+.theme-check{margin-left:auto;font-size:13px;opacity:0;}
+.theme-option.active .theme-check{opacity:1;}
+
+.main-content{display:flex;flex:1;overflow:hidden;}
+
+.left-sidebar{width:252px;min-width:0;background:var(--bg-secondary);border-right:1px solid var(--border-color);display:flex;flex-direction:column;position:relative;overflow:hidden;flex-shrink:0;transition:width 0.3s cubic-bezier(0.4,0,0.2,1);}
+.left-sidebar.collapsed{width:0;border-right:none;}
+
+.sidebar-search-wrap{padding:8px 8px 4px;flex-shrink:0;}
+.sidebar-search{width:100%;padding:6px 10px 6px 30px;background:var(--bg-tertiary);border:1px solid var(--border-color);border-radius:var(--radius-sm);color:var(--text-primary);font-size:11.5px;outline:none;transition:var(--transition);font-family:inherit;}
+.sidebar-search:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-dim);}
+.sidebar-search::placeholder{color:var(--text-muted);}
+.search-wrap{position:relative;}
+.search-icon{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:12px;pointer-events:none;}
+
+.switch-group{display:flex;margin:0 8px 6px;background:var(--bg-primary);border-radius:var(--radius-sm);padding:2px;gap:2px;}
+.switch-btn{flex:1;padding:5px 0;border:none;background:transparent;color:var(--text-muted);font-size:10.5px;font-weight:600;cursor:pointer;transition:var(--transition);border-radius:4px;letter-spacing:0.5px;text-transform:uppercase;font-family:inherit;}
+.switch-btn:hover{color:var(--text-secondary);}
+.switch-btn.active{background:var(--accent-dim);color:var(--accent);}
+
+.new-file-btn{margin:0 8px 6px;padding:6px 0;border:1px dashed var(--border-color);border-radius:var(--radius-sm);background:transparent;color:var(--text-muted);font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;transition:var(--transition);font-family:inherit;}
+.new-file-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-dim);}
+.new-file-btn svg{width:13px;height:13px;}
+
+.file-tree{flex:1;overflow-y:auto;padding:2px 0 8px;}
+.tree-item{display:flex;align-items:center;padding:4px 10px;cursor:pointer;font-size:12px;color:var(--text-secondary);transition:var(--transition);gap:6px;user-select:none;white-space:nowrap;border-left:2px solid transparent;margin:0 4px;border-radius:0 var(--radius-sm) var(--radius-sm) 0;}
+.tree-item:hover{background:var(--bg-hover);color:var(--text-primary);}
+.tree-item.active{background:var(--accent-dim);color:var(--accent);border-left-color:var(--accent);}
+.tree-item.folder{color:var(--text-muted);font-weight:500;font-size:10.5px;text-transform:uppercase;letter-spacing:0.4px;}
+.tree-icon{width:14px;font-size:12px;flex-shrink:0;text-align:center;opacity:0.7;}
+.tree-children{padding-left:10px;}
+.tree-children.hidden{display:none;}
+
+.resize-handle{width:3px;cursor:col-resize;background:transparent;position:relative;flex-shrink:0;z-index:10;transition:background var(--transition);}
+.resize-handle:hover,.resize-handle.active{background:var(--accent);}
+.resize-handle-h{height:3px;cursor:row-resize;background:transparent;flex-shrink:0;z-index:10;transition:background var(--transition);}
+.resize-handle-h:hover,.resize-handle-h.active{background:var(--accent);}
+
+.center-area{flex:1;display:flex;flex-direction:column;min-width:200px;position:relative;overflow:hidden;}
+
+.editor-tabs{display:flex;align-items:center;height:34px;background:var(--bg-secondary);overflow-x:auto;flex-shrink:0;gap:0;padding-left:0;}
+.editor-tab{display:flex;align-items:center;padding:0 12px;height:100%;font-size:11.5px;color:var(--text-muted);cursor:pointer;gap:6px;white-space:nowrap;transition:var(--transition);flex-shrink:0;border-right:1px solid var(--border-color);position:relative;}
+.editor-tab:hover{color:var(--text-secondary);background:var(--bg-hover);}
+.editor-tab.active{color:var(--text-primary);background:var(--bg-primary);}
+.editor-tab.active::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--accent);}
+.tab-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0;}
+.tab-close{width:16px;height:16px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:13px;opacity:0;transition:var(--transition);margin-left:4px;}
+.editor-tab:hover .tab-close,.editor-tab.active .tab-close{opacity:0.4;}
+.tab-close:hover{opacity:1!important;background:var(--bg-hover);}
+
+.editor-container{flex:1;position:relative;overflow:hidden;}
+#monaco-editor{width:100%;height:100%;}
+
+.log-panel{height:150px;min-height:0;background:var(--bg-secondary);border-top:1px solid var(--border-color);display:flex;flex-direction:column;flex-shrink:0;overflow:hidden;transition:height 0.3s cubic-bezier(0.4,0,0.2,1);}
+.log-panel.collapsed{height:32px;}
+.log-header{display:flex;align-items:center;justify-content:space-between;padding:0 10px;height:32px;flex-shrink:0;cursor:pointer;user-select:none;}
+.log-header:hover{background:var(--bg-hover);}
+.log-tabs{display:flex;gap:0;height:100%;align-items:center;}
+.log-tab{padding:0 12px;font-size:10.5px;color:var(--text-muted);cursor:pointer;transition:var(--transition);font-weight:500;letter-spacing:0.3px;text-transform:uppercase;height:100%;display:flex;align-items:center;position:relative;}
+.log-tab:hover{color:var(--text-secondary);}
+.log-tab.active{color:var(--accent);}
+.log-tab.active::after{content:'';position:absolute;bottom:0;left:8px;right:8px;height:2px;background:var(--accent);border-radius:1px;}
+.log-badge{background:var(--danger);color:#fff;font-size:8px;padding:1px 4px;border-radius:8px;margin-left:4px;font-weight:700;line-height:1.2;}
+.log-actions{display:flex;gap:2px;align-items:center;}
+.log-action-btn{background:none;border:none;color:var(--text-muted);cursor:pointer;padding:4px 5px;border-radius:3px;font-size:10px;transition:var(--transition);}
+.log-action-btn:hover{color:var(--text-primary);background:var(--bg-hover);}
+.log-content{flex:1;overflow-y:auto;padding:6px 12px;font-family:'JetBrains Mono','Cascadia Code','Fira Code',monospace;font-size:11px;line-height:1.7;}
+.log-entry{display:flex;gap:8px;padding:1px 0;}
+.log-time{color:var(--text-muted);flex-shrink:0;font-size:10px;}
+.log-info .log-msg{color:var(--accent);}
+.log-warn .log-msg{color:var(--warning);}
+.log-error .log-msg{color:var(--danger);}
+.log-success .log-msg{color:var(--success);}
+
+.right-sidebar{width:310px;min-width:0;background:var(--bg-secondary);border-left:1px solid var(--border-color);display:flex;flex-direction:column;position:relative;overflow:hidden;flex-shrink:0;transition:width 0.3s cubic-bezier(0.4,0,0.2,1);}
+.right-sidebar.collapsed{width:0;border-left:none;}
+
+.chat-header{padding:8px 10px;border-bottom:1px solid var(--border-color);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+.chat-header-left{display:flex;align-items:center;gap:8px;}
+.chat-ai-icon{width:28px;height:28px;background:linear-gradient(135deg,var(--accent),var(--purple));border-radius:var(--radius);display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;}
+.chat-title{font-size:12.5px;font-weight:600;}
+.chat-subtitle{font-size:9.5px;color:var(--text-muted);display:flex;align-items:center;gap:4px;}
+.online-dot{width:5px;height:5px;border-radius:50%;background:var(--success);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.4;}}
+.chat-header-actions{display:flex;gap:1px;}
+
+.chat-messages{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:12px;}
+.chat-msg{display:flex;gap:7px;max-width:95%;}
+.chat-msg.user{align-self:flex-end;flex-direction:row-reverse;}
+.chat-avatar{width:24px;height:24px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;}
+.chat-msg.ai .chat-avatar{background:linear-gradient(135deg,var(--accent),var(--purple));color:#fff;}
+.chat-msg.user .chat-avatar{background:var(--bg-tertiary);border:1px solid var(--border-color);color:var(--text-secondary);}
+.chat-bubble{padding:9px 12px;border-radius:var(--radius-lg);font-size:12px;line-height:1.55;}
+.chat-msg.ai .chat-bubble{background:var(--bg-tertiary);border:1px solid var(--border-color);border-top-left-radius:3px;color:var(--text-primary);}
+.chat-msg.user .chat-bubble{background:var(--accent-dim);border:1px solid color-mix(in srgb,var(--accent) 20%,transparent);border-top-right-radius:3px;color:var(--text-primary);}
+.chat-bubble code{background:var(--bg-primary);padding:1px 5px;border-radius:3px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--warning);border:1px solid var(--border-color);}
+
+.chat-input-area{padding:8px 10px;border-top:1px solid var(--border-color);flex-shrink:0;}
+.chat-input-tools{display:flex;gap:3px;margin-bottom:6px;flex-wrap:wrap;}
+.chat-tool-btn{padding:3px 8px;background:var(--bg-tertiary);border:1px solid var(--border-color);border-radius:var(--radius-sm);color:var(--text-muted);font-size:10px;cursor:pointer;display:flex;align-items:center;gap:3px;transition:var(--transition);font-family:inherit;}
+.chat-tool-btn:hover{border-color:var(--text-muted);color:var(--text-secondary);}
+.chat-tool-btn.active{border-color:var(--accent);color:var(--accent);background:var(--accent-dim);}
+.chat-input-wrap{display:flex;gap:5px;align-items:flex-end;}
+.chat-input{flex:1;background:var(--bg-tertiary);border:1px solid var(--border-color);border-radius:var(--radius);color:var(--text-primary);padding:8px 10px;font-size:12px;outline:none;resize:none;max-height:100px;min-height:36px;font-family:inherit;transition:var(--transition);line-height:1.4;}
+.chat-input:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-dim);}
+.chat-input::placeholder{color:var(--text-muted);}
+.chat-send{width:36px;height:36px;background:var(--accent);border:none;border-radius:var(--radius);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:var(--transition);flex-shrink:0;}
+.chat-send:hover{background:var(--accent-hover);transform:translateY(-1px);box-shadow:0 4px 12px color-mix(in srgb,var(--accent) 30%,transparent);}
+.chat-send svg{width:14px;height:14px;}
+
+.modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:1000;display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px);}
+.modal-overlay.show{display:flex;}
+.modal{background:var(--bg-secondary);border:1px solid var(--border-color);border-radius:var(--radius-lg);width:400px;max-height:80vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,0.5);}
+.modal-header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--border-color);}
+.modal-header h3{font-size:13px;font-weight:600;color:var(--text-primary);}
+.modal-close{background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:16px;padding:4px;border-radius:var(--radius-sm);transition:var(--transition);width:26px;height:26px;display:flex;align-items:center;justify-content:center;}
+.modal-close:hover{color:var(--text-primary);background:var(--bg-hover);}
+.modal-body{padding:16px 20px;}
+.setting-group{margin-bottom:16px;}
+.setting-label{font-size:11px;font-weight:500;color:var(--text-secondary);margin-bottom:5px;display:block;}
+.setting-select{width:100%;padding:8px 10px;background:var(--bg-tertiary);border:1px solid var(--border-color);border-radius:var(--radius-sm);color:var(--text-primary);font-size:12px;outline:none;font-family:inherit;transition:var(--transition);}
+.setting-select option{background:var(--bg-secondary);color:var(--text-primary);}
+.setting-select:focus{border-color:var(--accent);}
+.setting-toggle-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;}
+.toggle-switch{width:34px;height:18px;background:var(--bg-hover);border-radius:9px;position:relative;cursor:pointer;transition:var(--transition);border:1px solid var(--border-color);}
+.toggle-switch.on{background:var(--accent);border-color:var(--accent);}
+.toggle-switch::after{content:'';position:absolute;width:12px;height:12px;background:#fff;border-radius:50%;top:2px;left:2px;transition:transform var(--transition);}
+.toggle-switch.on::after{transform:translateX(16px);}
+
+.status-bar{height:22px;background:var(--bg-secondary);border-top:1px solid var(--border-color);display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:10px;color:var(--text-muted);flex-shrink:0;}
+.status-left,.status-right{display:flex;align-items:center;gap:12px;}
+.status-item{display:flex;align-items:center;gap:4px;}
+.status-dot{width:6px;height:6px;border-radius:50%;}
+.status-dot.green{background:var(--success);}
+
+.sidebar-toggle{position:absolute;top:50%;transform:translateY(-50%);width:14px;height:40px;background:var(--bg-tertiary);border:1px solid var(--border-color);color:var(--text-muted);cursor:pointer;display:none;align-items:center;justify-content:center;z-index:50;transition:var(--transition);font-size:8px;}
+.sidebar-toggle:hover{color:var(--text-primary);background:var(--bg-hover);}
+.toggle-left{left:0;border-radius:0 var(--radius-sm) var(--radius-sm) 0;border-left:none;}
+.toggle-right{right:0;border-radius:var(--radius-sm) 0 0 var(--radius-sm);border-right:none;}
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div class="top-bar-left">
+    <button class="icon-btn active" id="toggleLeftBtn" onclick="toggleLeftSidebar()" title="Explorer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="15" y2="12"/><line x1="3" y1="18" x2="18" y2="18"/></svg>
+    </button>
+    <div class="sep"></div>
+    <button class="action-btn compile" onclick="compileCode()">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>Compile
+    </button>
+    <button class="action-btn save" onclick="saveCode()">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Save
+    </button>
+    <button class="action-btn chart" onclick="addToChart()">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Chart
+    </button>
+  </div>
+  <div class="top-bar-right">
+    <div class="theme-dropdown-wrap">
+      <button class="icon-btn" onclick="toggleThemeDropdown()" id="themeToggleBtn" title="Theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+      </button>
+      <div class="theme-dropdown" id="themeDropdown"></div>
+    </div>
+    <div class="sep"></div>
+    <button class="icon-btn active" id="toggleRightBtn" onclick="toggleRightSidebar()" title="AI Chat">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    </button>
+  </div>
+</div>
+
+<div class="main-content">
+  <div class="left-sidebar" id="leftSidebar">
+    <div class="sidebar-search-wrap">
+      <div class="search-wrap">
+        <span class="search-icon">⌕</span>
+        <input type="text" class="sidebar-search" placeholder="Search..." oninput="filterTree(this.value)">
+      </div>
+    </div>
+    <div class="switch-group">
+      <button class="switch-btn active" id="switchRobots" onclick="switchTab('robots')">Robots</button>
+      <button class="switch-btn" id="switchIndicators" onclick="switchTab('indicators')">Indicators</button>
+    </div>
+    <button class="new-file-btn" onclick="createNewFile()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>New File
+    </button>
+    <div class="file-tree" id="fileTree"></div>
+  </div>
+  <div class="resize-handle" id="resizeLeft"></div>
+  <button class="sidebar-toggle toggle-left" onclick="toggleLeftSidebar()" id="toggleLeftArrow">▸</button>
+
+  <div class="center-area">
+    <div class="editor-tabs" id="editorTabs"></div>
+    <div class="editor-container" id="editorContainer">
+      <div id="monaco-editor"></div>
+    </div>
+    <div class="resize-handle-h" id="resizeLog"></div>
+    <div class="log-panel" id="logPanel">
+      <div class="log-header" id="logHeader">
+        <div class="log-tabs">
+          <div class="log-tab active" data-tab="output" onclick="event.stopPropagation();switchLogTab(this)">Output</div>
+          <div class="log-tab" data-tab="problems" onclick="event.stopPropagation();switchLogTab(this)">Problems<span class="log-badge" id="problemBadge">0</span></div>
+          <div class="log-tab" data-tab="terminal" onclick="event.stopPropagation();switchLogTab(this)">Terminal</div>
+        </div>
+        <div class="log-actions">
+          <button class="log-action-btn" onclick="event.stopPropagation();clearLogs()" title="Clear">✕</button>
+          <button class="log-action-btn" onclick="event.stopPropagation();toggleLogPanel()" id="logToggleIcon">▾</button>
+        </div>
+      </div>
+      <div class="log-content" id="logContent"></div>
+    </div>
+  </div>
+
+  <div class="resize-handle" id="resizeRight"></div>
+  <button class="sidebar-toggle toggle-right" onclick="toggleRightSidebar()" id="toggleRightArrow">◂</button>
+
+  <div class="right-sidebar" id="rightSidebar">
+    <div class="chat-header">
+      <div class="chat-header-left">
+        <div class="chat-ai-icon">✦</div>
+        <div>
+          <div class="chat-title">AI Assistant</div>
+          <div class="chat-subtitle"><span class="online-dot"></span>Online</div>
+        </div>
+      </div>
+      <div class="chat-header-actions">
+        <button class="icon-btn" onclick="clearChat()" title="Clear" style="width:28px;height:28px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:13px;height:13px;"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+        <button class="icon-btn" onclick="openSettings()" title="Settings" style="width:28px;height:28px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:13px;height:13px;"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+      </div>
+    </div>
+    <div class="chat-messages" id="chatMessages">
+      <div class="chat-msg ai">
+        <div class="chat-avatar">✦</div>
+        <div class="chat-bubble">Hello! I'm your Rust AI assistant. I can help you write, debug, and optimize your trading scripts.</div>
+      </div>
+    </div>
+    <div class="chat-input-area">
+      <div class="chat-input-tools">
+        <button class="chat-tool-btn" id="webSearchBtn" onclick="toggleChatTool('webSearch')">🌐 Web</button>
+        <button class="chat-tool-btn" onclick="attachFile()">📎 Files</button>
+        <button class="chat-tool-btn" onclick="attachImage()">🖼 Image</button>
+        <button class="chat-tool-btn" onclick="openSettings()">⚙ Settings</button>
+      </div>
+      <div class="chat-input-wrap">
+        <textarea class="chat-input" id="chatInput" placeholder="Ask about Rust..." rows="1" onkeydown="handleChatKey(event)"></textarea>
+        <button class="chat-send" onclick="sendMessage()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="status-bar">
+  <div class="status-left">
+    <div class="status-item"><span class="status-dot green"></span>Ready</div>
+    <div class="status-item">Rust 1.75</div>
+  </div>
+  <div class="status-right">
+    <div class="status-item" id="cursorPos">Ln 1, Col 1</div>
+    <div class="status-item">UTF-8</div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>AI Settings</h3>
+      <button class="modal-close" onclick="closeSettings()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="setting-group"><label class="setting-label">Model</label><select class="setting-select"><option>GPT-4 Turbo</option><option>GPT-4</option><option>Claude 3.5 Sonnet</option><option>Codellama 70B</option></select></div>
+      <div class="setting-group"><label class="setting-label">Temperature</label><select class="setting-select"><option>0.1 — Precise</option><option selected>0.3 — Balanced</option><option>0.7 — Creative</option></select></div>
+      <div class="setting-group"><label class="setting-label">Max Tokens</label><select class="setting-select"><option>1024</option><option selected>2048</option><option>4096</option><option>8192</option></select></div>
+      <div class="setting-group">
+        <div class="setting-toggle-row"><span class="setting-label" style="margin:0">Editor context</span><div class="toggle-switch on" onclick="this.classList.toggle('on')"></div></div>
+        <div class="setting-toggle-row"><span class="setting-label" style="margin:0">Stream responses</span><div class="toggle-switch on" onclick="this.classList.toggle('on')"></div></div>
+        <div class="setting-toggle-row"><span class="setting-label" style="margin:0">Auto-complete</span><div class="toggle-switch" onclick="this.classList.toggle('on')"></div></div>
+        <div class="setting-toggle-row"><span class="setting-label" style="margin:0">Web search default</span><div class="toggle-switch" onclick="this.classList.toggle('on')"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fileInput" style="display:none" multiple>
+<input type="file" id="imageInput" style="display:none" accept="image/*">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs/loader.min.js"></script>
+<script>
+const themes=[
+  {name:'Void',id:'void',bg:'#060810',fg:'#c8d0e0',accent:'#4da6ff',gutter:'#060810',lineNum:'#1a2040',lineHL:'#0a0e18',sel:'#152040',cursor:'#4da6ff',widget:'#0a0e18'},
+  {name:'Midnight',id:'midnight',bg:'#0a0e14',fg:'#e2e8f0',accent:'#4da6ff',gutter:'#0a0e14',lineNum:'#1e2738',lineHL:'#0d1117',sel:'#1e3a5f',cursor:'#4da6ff',widget:'#0d1117'},
+  {name:'Deep Ocean',id:'deep-ocean',bg:'#0b1015',fg:'#b8c4d0',accent:'#56b6c2',gutter:'#0b1015',lineNum:'#1c2530',lineHL:'#0e141a',sel:'#1a3048',cursor:'#56b6c2',widget:'#0e141a'},
+  {name:'Obsidian',id:'obsidian',bg:'#14141e',fg:'#d4d4e8',accent:'#e94560',gutter:'#14141e',lineNum:'#252540',lineHL:'#18182a',sel:'#282850',cursor:'#e94560',widget:'#18182a'},
+  {name:'Noir',id:'noir',bg:'#080808',fg:'#c0c0c0',accent:'#ffffff',gutter:'#080808',lineNum:'#1a1a1a',lineHL:'#0e0e0e',sel:'#1a1a1a',cursor:'#ffffff',widget:'#0e0e0e'},
+  {name:'Carbon',id:'carbon',bg:'#121212',fg:'#e8e8e8',accent:'#0f62fe',gutter:'#121212',lineNum:'#2a2a2a',lineHL:'#181818',sel:'#333333',cursor:'#0f62fe',widget:'#181818'},
+  {name:'Dracula',id:'dracula',bg:'#1e1f29',fg:'#f8f8f2',accent:'#bd93f9',gutter:'#1e1f29',lineNum:'#3a3c4e',lineHL:'#242530',sel:'#44475a',cursor:'#f8f8f2',widget:'#242530'},
+  {name:'Forest',id:'forest',bg:'#0c140e',fg:'#c0d0b8',accent:'#34d399',gutter:'#0c140e',lineNum:'#1e2c20',lineHL:'#101a12',sel:'#1a3020',cursor:'#34d399',widget:'#101a12'},
+  {name:'Horizon',id:'horizon',bg:'#16181f',fg:'#d5d6db',accent:'#e95678',gutter:'#16181f',lineNum:'#272935',lineHL:'#1a1c24',sel:'#2c2e3a',cursor:'#e95678',widget:'#1a1c24'},
+  {name:'Slate',id:'slate',bg:'#161c26',fg:'#cdd6e4',accent:'#6cb6ff',gutter:'#161c26',lineNum:'#2a3548',lineHL:'#1a222e',sel:'#263248',cursor:'#6cb6ff',widget:'#1a222e'},
+  {name:'Warm Night',id:'warm-night',bg:'#181410',fg:'#e0d8cc',accent:'#f0a040',gutter:'#181410',lineNum:'#302820',lineHL:'#1e1a14',sel:'#302820',cursor:'#f0a040',widget:'#1e1a14'},
+  {name:'Aurora',id:'aurora',bg:'#0e1218',fg:'#d8dee9',accent:'#88c0d0',gutter:'#0e1218',lineNum:'#2e3440',lineHL:'#131820',sel:'#2e3440',cursor:'#88c0d0',widget:'#131820'},
+];
+
+let currentTheme='midnight';
+const robotFiles=[{name:'strategies/',type:'folder',open:true,children:[{name:'grid_bot.rs',type:'file',content:'// Grid Trading Bot\nuse crate::prelude::*;\n\npub struct GridBot {\n    upper_price: f64,\n    lower_price: f64,\n    grid_count: u32,\n    order_size: f64,\n}\n\nimpl GridBot {\n    pub fn new(upper: f64, lower: f64, grids: u32, size: f64) -> Self {\n        Self {\n            upper_price: upper,\n            lower_price: lower,\n            grid_count: grids,\n            order_size: size,\n        }\n    }\n\n    pub fn calculate_grid_levels(&self) -> Vec<f64> {\n        let step = (self.upper_price - self.lower_price) / self.grid_count as f64;\n        (0..=self.grid_count)\n            .map(|i| self.lower_price + step * i as f64)\n            .collect()\n    }\n\n    pub fn on_tick(&mut self, price: f64) -> Option<Order> {\n        let levels = self.calculate_grid_levels();\n        for level in &levels {\n            if (price - level).abs() < 0.01 {\n                return Some(Order::market(self.order_size));\n            }\n        }\n        None\n    }\n}\n'},{name:'dca_bot.rs',type:'file',content:'// Dollar Cost Averaging Bot\nuse crate::prelude::*;\n\npub struct DCABot {\n    interval: Duration,\n    amount: f64,\n    last_buy: Option<Instant>,\n}\n\nimpl Strategy for DCABot {\n    fn on_candle(&mut self, candle: &Candle) -> Signal {\n        if self.should_buy() {\n            Signal::Buy(self.amount)\n        } else {\n            Signal::Hold\n        }\n    }\n}\n'},{name:'scalper.rs',type:'file',content:'// High-Frequency Scalper\nuse crate::prelude::*;\n\npub struct Scalper {\n    spread_threshold: f64,\n    position_size: f64,\n    max_positions: usize,\n}\n\nimpl Scalper {\n    pub fn analyze_orderbook(&self, book: &OrderBook) -> Option<Signal> {\n        let spread = book.ask - book.bid;\n        if spread > self.spread_threshold {\n            Some(Signal::Buy(self.position_size))\n        } else {\n            None\n        }\n    }\n}\n'}]},{name:'utils/',type:'folder',open:false,children:[{name:'math.rs',type:'file',content:'// Math utilities\npub fn round_to(value: f64, decimals: u32) -> f64 {\n    let factor = 10f64.powi(decimals as i32);\n    (value * factor).round() / factor\n}\n'},{name:'logging.rs',type:'file',content:'// Logging utilities\npub fn log_trade(side: &str, price: f64, qty: f64) {\n    println!(\"[TRADE] {} {} @ {:.2}\", side, qty, price);\n}\n'}]},{name:'main.rs',type:'file',content:'fn main() {\n    println!(\"Hello, World!\");\n}\n'},{name:'config.toml',type:'file',content:'[bot]\nname = \"GridBot\"\nversion = \"1.0.0\"\n\n[exchange]\nname = \"binance\"\n'}];
+const indicatorFiles=[{name:'trend/',type:'folder',open:true,children:[{name:'sma.rs',type:'file',content:'// Simple Moving Average\npub struct SMA {\n    period: usize,\n    values: Vec<f64>,\n}\n\nimpl SMA {\n    pub fn new(period: usize) -> Self {\n        Self { period, values: Vec::new() }\n    }\n\n    pub fn update(&mut self, value: f64) -> Option<f64> {\n        self.values.push(value);\n        if self.values.len() >= self.period {\n            let sum: f64 = self.values[self.values.len()-self.period..].iter().sum();\n            Some(sum / self.period as f64)\n        } else {\n            None\n        }\n    }\n}\n'},{name:'ema.rs',type:'file',content:'// Exponential Moving Average\npub struct EMA {\n    period: usize,\n    multiplier: f64,\n    current: Option<f64>,\n}\n\nimpl EMA {\n    pub fn new(period: usize) -> Self {\n        let multiplier = 2.0 / (period as f64 + 1.0);\n        Self { period, multiplier, current: None }\n    }\n\n    pub fn update(&mut self, value: f64) -> f64 {\n        match self.current {\n            Some(prev) => {\n                let ema = (value - prev) * self.multiplier + prev;\n                self.current = Some(ema);\n                ema\n            }\n            None => { self.current = Some(value); value }\n        }\n    }\n}\n'},{name:'macd.rs',type:'file',content:'// MACD Indicator\nuse super::ema::EMA;\n\npub struct MACD {\n    fast_ema: EMA,\n    slow_ema: EMA,\n    signal_ema: EMA,\n}\n\nimpl MACD {\n    pub fn new(fast: usize, slow: usize, signal: usize) -> Self {\n        Self {\n            fast_ema: EMA::new(fast),\n            slow_ema: EMA::new(slow),\n            signal_ema: EMA::new(signal),\n        }\n    }\n\n    pub fn update(&mut self, price: f64) -> (f64, f64, f64) {\n        let fast = self.fast_ema.update(price);\n        let slow = self.slow_ema.update(price);\n        let macd_line = fast - slow;\n        let signal = self.signal_ema.update(macd_line);\n        (macd_line, signal, macd_line - signal)\n    }\n}\n'}]},{name:'oscillator/',type:'folder',open:false,children:[{name:'rsi.rs',type:'file',content:'// Relative Strength Index\npub struct RSI {\n    period: usize,\n    gains: Vec<f64>,\n    losses: Vec<f64>,\n    prev_close: Option<f64>,\n}\n\nimpl RSI {\n    pub fn new(period: usize) -> Self {\n        Self { period, gains: vec![], losses: vec![], prev_close: None }\n    }\n}\n'},{name:'stochastic.rs',type:'file',content:'// Stochastic Oscillator\npub struct Stochastic {\n    k_period: usize,\n    d_period: usize,\n}\n'}]},{name:'volume/',type:'folder',open:false,children:[{name:'vwap.rs',type:'file',content:'// VWAP\npub struct VWAP {\n    cumulative_volume: f64,\n    cumulative_vp: f64,\n}\n\nimpl VWAP {\n    pub fn new() -> Self { Self { cumulative_volume: 0.0, cumulative_vp: 0.0 } }\n    pub fn update(&mut self, price: f64, volume: f64) -> f64 {\n        self.cumulative_volume += volume;\n        self.cumulative_vp += price * volume;\n        self.cumulative_vp / self.cumulative_volume\n    }\n}\n'}]},{name:'mod.rs',type:'file',content:'pub mod trend;\npub mod oscillator;\npub mod volume;\n'}];
+
+let currentTabType='robots',openTabs=[],activeTab=null,editor=null,fileContents={},newFileCounter=0,webSearchEnabled=false;
+
+function hexToRgb(h){h=h.replace('#','');if(h.length===3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];const n=parseInt(h,16);return{r:(n>>16)&255,g:(n>>8)&255,b:n&255};}
+function rgbToHex(r,g,b){return'#'+[r,g,b].map(x=>Math.max(0,Math.min(255,Math.round(x))).toString(16).padStart(2,'0')).join('');}
+function adjustBrightness(hex,amt){const c=hexToRgb(hex);return rgbToHex(c.r+amt,c.g+amt,c.b+amt);}
+function setAlpha(hex,a){const c=hexToRgb(hex);return`rgba(${c.r},${c.g},${c.b},${a})`;}
+function luminance(hex){const c=hexToRgb(hex);return(0.299*c.r+0.587*c.g+0.114*c.b)/255;}
+
+function applyThemeToUI(t){
+  const r=document.documentElement.style;
+  const bg=t.bg,fg=t.fg,accent=t.accent;
+  const bgL=luminance(bg);
+  const secondary=adjustBrightness(bg,bgL<0.1?8:bgL<0.2?6:4);
+  const tertiary=adjustBrightness(bg,bgL<0.1?16:bgL<0.2?12:8);
+  const elevated=adjustBrightness(bg,bgL<0.1?22:18);
+  const hover=adjustBrightness(bg,bgL<0.1?20:16);
+  const border=adjustBrightness(bg,bgL<0.1?24:20);
+  const muted=adjustBrightness(bg,bgL<0.1?50:40);
+  const textSec=adjustBrightness(fg,-60);
+  const scrollT=adjustBrightness(bg,bgL<0.1?22:18);
+
+  r.setProperty('--bg-primary',bg);
+  r.setProperty('--bg-secondary',secondary);
+  r.setProperty('--bg-tertiary',tertiary);
+  r.setProperty('--bg-elevated',elevated);
+  r.setProperty('--bg-hover',hover);
+  r.setProperty('--bg-active',t.sel);
+  r.setProperty('--border-color',border);
+  r.setProperty('--text-primary',fg);
+  r.setProperty('--text-secondary',textSec);
+  r.setProperty('--text-muted',muted);
+  r.setProperty('--accent',accent);
+  r.setProperty('--accent-hover',adjustBrightness(accent,30));
+  r.setProperty('--accent-dim',setAlpha(accent,0.12));
+  r.setProperty('--scrollbar-thumb',scrollT);
+
+  const fgL=luminance(fg);
+  r.setProperty('--success',fgL>0.5?'#34d399':'#2ea87a');
+  r.setProperty('--warning',fgL>0.5?'#fbbf24':'#d9a520');
+  r.setProperty('--danger',fgL>0.5?'#f87171':'#d45f5f');
+  r.setProperty('--purple',fgL>0.5?'#a78bfa':'#8b6fd4');
+  r.setProperty('--cyan',fgL>0.5?'#22d3ee':'#1cb8cc');
+}
+
+function getMonacoColors(t){
+  return {
+    'editor.background':t.bg,
+    'editor.foreground':t.fg,
+    'editorLineNumber.foreground':t.lineNum,
+    'editor.selectionBackground':t.sel,
+    'editor.lineHighlightBackground':t.lineHL,
+    'editorCursor.foreground':t.cursor,
+    'editorWidget.background':t.widget,
+    'editorGutter.background':t.gutter,
+  };
+}
+
+require.config({paths:{vs:'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs'}});
+require(['vs/editor/editor.main'],function(){
+  themes.forEach(t=>{
+    monaco.editor.defineTheme(t.id,{base:'vs-dark',inherit:true,rules:[],colors:getMonacoColors(t)});
+  });
+  editor=monaco.editor.create(document.getElementById('monaco-editor'),{
+    value:'',language:'rust',theme:currentTheme,fontSize:13,
+    fontFamily:"'JetBrains Mono','Cascadia Code','Fira Code','Consolas',monospace",
+    fontLigatures:true,minimap:{enabled:true,size:'proportional',renderCharacters:false},
+    scrollBeyondLastLine:false,smoothScrolling:true,cursorBlinking:'smooth',
+    cursorSmoothCaretAnimation:'on',renderLineHighlight:'all',
+    bracketPairColorization:{enabled:true},guides:{bracketPairs:true,indentation:true},
+    padding:{top:8,bottom:8},automaticLayout:true,glyphMargin:false,folding:true,
+    overviewRulerBorder:false,hideCursorInOverviewRuler:true,
+    scrollbar:{verticalScrollbarSize:5,horizontalScrollbarSize:5},
+  });
+  editor.onDidChangeCursorPosition(e=>{
+    document.getElementById('cursorPos').textContent=`Ln ${e.position.lineNumber}, Col ${e.position.column}`;
+  });
+  buildThemeDropdown();renderFileTree();addInitialLogs();
+  applyThemeToUI(themes.find(t=>t.id===currentTheme));
+  createNewFile();
+});
+
+function buildThemeDropdown(){
+  const dd=document.getElementById('themeDropdown');
+  dd.innerHTML=themes.map(t=>{
+    const sec=adjustBrightness(t.bg,12);
+    const ter=adjustBrightness(t.bg,24);
+    const lineCol=adjustBrightness(t.accent,-20);
+    return`<div class="theme-option ${t.id===currentTheme?'active':''}" onclick="setTheme('${t.id}')">
+      <div class="theme-preview">
+        <div class="theme-preview-bg" style="background:${t.bg};">
+          <div class="theme-preview-line" style="background:${t.accent};width:60%;opacity:0.7;"></div>
+          <div class="theme-preview-line" style="background:${t.fg};width:80%;opacity:0.3;"></div>
+          <div class="theme-preview-line" style="background:${t.fg};width:50%;opacity:0.2;"></div>
+          <div class="theme-preview-line" style="background:${lineCol};width:70%;opacity:0.4;"></div>
+        </div>
+        <div class="theme-preview-side" style="background:${sec};"></div>
+      </div>
+      <span>${t.name}</span>
+      <span class="theme-check">✓</span>
+    </div>`;
+  }).join('');
+}
+
+function toggleThemeDropdown(){document.getElementById('themeDropdown').classList.toggle('show');}
+function setTheme(id){
+  currentTheme=id;
+  const t=themes.find(x=>x.id===id);
+  monaco.editor.setTheme(id);
+  applyThemeToUI(t);
+  buildThemeDropdown();
+  document.getElementById('themeDropdown').classList.remove('show');
+  addLog('info',`Theme: ${t.name}`);
+}
+document.addEventListener('click',e=>{if(!e.target.closest('.theme-dropdown-wrap'))document.getElementById('themeDropdown').classList.remove('show');});
+
+function renderFileTree(){
+  const data=currentTabType==='robots'?robotFiles:indicatorFiles;
+  document.getElementById('fileTree').innerHTML=renderTreeItems(data,0);
+}
+function renderTreeItems(items,depth){
+  return items.map(item=>{
+    if(item.type==='folder'){
+      return`<div class="tree-item folder" style="padding-left:${10+depth*12}px" onclick="toggleFolder('${item.name}')">
+        <span class="tree-icon" style="font-size:9px;opacity:0.4">${item.open?'▾':'▸'}</span><span class="tree-icon">📁</span><span>${item.name.replace('/','')}</span>
+      </div><div class="tree-children ${item.open?'':'hidden'}">${renderTreeItems(item.children,depth+1)}</div>`;
+    }else{
+      const ext=item.name.split('.').pop();
+      const icon=ext==='rs'?'🦀':ext==='toml'?'⚙':'📄';
+      return`<div class="tree-item ${activeTab===item.name?'active':''}" style="padding-left:${10+depth*12}px" onclick="openFileByName('${item.name}')">
+        <span class="tree-icon">${icon}</span><span>${item.name}</span>
+      </div>`;
+    }
+  }).join('');
+}
+function toggleFolder(name){const data=currentTabType==='robots'?robotFiles:indicatorFiles;const f=findItem(data,name);if(f){f.open=!f.open;renderFileTree();}}
+function findItem(items,name){for(const i of items){if(i.name===name)return i;if(i.children){const f=findItem(i.children,name);if(f)return f;}}return null;}
+function findFile(items,name){for(const i of items){if(i.type==='file'&&i.name===name)return i;if(i.children){const f=findFile(i.children,name);if(f)return f;}}return null;}
+function openFileByName(name){const data=currentTabType==='robots'?robotFiles:indicatorFiles;const f=findFile(data,name);if(f)openFile(f.name,f.content);}
+
+function openFile(name,content){
+  if(activeTab&&editor)fileContents[activeTab]=editor.getValue();
+  if(!fileContents.hasOwnProperty(name))fileContents[name]=content;
+  if(!openTabs.includes(name))openTabs.push(name);
+  activeTab=name;
+  const ext=name.split('.').pop();
+  const lang=ext==='rs'?'rust':ext==='toml'?'ini':'plaintext';
+  if(editor){editor.setValue(fileContents[name]);monaco.editor.setModelLanguage(editor.getModel(),lang);}
+  renderTabs();renderFileTree();
+}
+function createNewFile(){
+  newFileCounter++;
+  const name=`untitled_${newFileCounter}.rs`;
+  fileContents[name]='';
+  openFile(name,'');
+  addLog('info',`New file: ${name}`);
+}
+function renderTabs(){
+  document.getElementById('editorTabs').innerHTML=openTabs.map(name=>{
+    const ext=name.split('.').pop();
+    const dotColor=ext==='rs'?'var(--warning)':ext==='toml'?'var(--cyan)':'var(--text-muted)';
+    return`<div class="editor-tab ${name===activeTab?'active':''}" onclick="openFile('${name}',fileContents['${name}']||'')">
+      <span class="tab-dot" style="background:${dotColor}"></span>${name}
+      <span class="tab-close" onclick="event.stopPropagation();closeTab('${name}')">×</span>
+    </div>`;
+  }).join('');
+}
+function closeTab(name){
+  if(activeTab===name&&editor)fileContents[name]=editor.getValue();
+  openTabs=openTabs.filter(t=>t!==name);
+  if(activeTab===name){
+    if(openTabs.length>0){const l=openTabs[openTabs.length-1];openFile(l,fileContents[l]||'');}
+    else{activeTab=null;if(editor)editor.setValue('');renderTabs();renderFileTree();}
+  }else renderTabs();
+}
+function switchTab(tab){
+  if(activeTab&&editor)fileContents[activeTab]=editor.getValue();
+  currentTabType=tab;
+  document.getElementById('switchRobots').classList.toggle('active',tab==='robots');
+  document.getElementById('switchIndicators').classList.toggle('active',tab==='indicators');
+  renderFileTree();
+}
+function filterTree(q){document.querySelectorAll('#fileTree .tree-item').forEach(i=>{i.style.display=!q||i.textContent.toLowerCase().includes(q.toLowerCase())?'':'none';});}
+
+function toggleLeftSidebar(){
+  const sb=document.getElementById('leftSidebar'),arr=document.getElementById('toggleLeftArrow'),btn=document.getElementById('toggleLeftBtn');
+  sb.classList.toggle('collapsed');const c=sb.classList.contains('collapsed');
+  arr.style.display=c?'flex':'none';btn.classList.toggle('active',!c);
+}
+function toggleRightSidebar(){
+  const sb=document.getElementById('rightSidebar'),arr=document.getElementById('toggleRightArrow'),btn=document.getElementById('toggleRightBtn');
+  sb.classList.toggle('collapsed');const c=sb.classList.contains('collapsed');
+  arr.style.display=c?'flex':'none';btn.classList.toggle('active',!c);
+}
+
+function initResize(hId,tId,dir,min,max){
+  const h=document.getElementById(hId),t=document.getElementById(tId);
+  h.addEventListener('mousedown',e=>{e.preventDefault();h.classList.add('active');
+    const sX=e.clientX,sY=e.clientY;
+    const sS=dir==='h'?t.getBoundingClientRect().width:t.getBoundingClientRect().height;
+    function onM(e){let d=dir==='h'?e.clientX-sX:sY-e.clientY;if(hId==='resizeRight')d=-(e.clientX-sX);
+      const n=Math.max(min,Math.min(max,sS+d));if(dir==='h')t.style.width=n+'px';else t.style.height=n+'px';}
+    function onU(){h.classList.remove('active');document.removeEventListener('mousemove',onM);document.removeEventListener('mouseup',onU);}
+    document.addEventListener('mousemove',onM);document.addEventListener('mouseup',onU);
+  });
+}
+window.addEventListener('load',()=>{initResize('resizeLeft','leftSidebar','h',150,500);initResize('resizeRight','rightSidebar','h',180,600);initResize('resizeLog','logPanel','v',32,500);});
+
+function addInitialLogs(){addLog('info','IDE initialized');addLog('success','Rust Analyzer connected');addLog('info','Workspace loaded');}
+function addLog(type,msg){
+  const c=document.getElementById('logContent');
+  const now=new Date();const time=`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+  c.innerHTML+=`<div class="log-entry log-${type}"><span class="log-time">${time}</span><span class="log-msg">${msg}</span></div>`;
+  c.scrollTop=c.scrollHeight;
+}
+function clearLogs(){document.getElementById('logContent').innerHTML='';addLog('info','Cleared');}
+function toggleLogPanel(){
+  const lp=document.getElementById('logPanel');lp.classList.toggle('collapsed');
+  document.getElementById('logToggleIcon').textContent=lp.classList.contains('collapsed')?'▴':'▾';
+}
+document.getElementById('logHeader').addEventListener('click',function(e){
+  if(e.target.closest('.log-tab')||e.target.closest('.log-actions'))return;
+  toggleLogPanel();
+});
+function switchLogTab(el){document.querySelectorAll('.log-tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');}
+
+function compileCode(){addLog('info','Compiling...');setTimeout(()=>{addLog('success','Build succeeded');document.getElementById('problemBadge').textContent='1';},800);}
+function saveCode(){if(activeTab&&editor){fileContents[activeTab]=editor.getValue();addLog('success',`Saved ${activeTab}`);}}
+function addToChart(){addLog('info','Adding to chart...');setTimeout(()=>addLog('success','Added to chart'),500);}
+
+function sendMessage(){
+  const input=document.getElementById('chatInput'),msg=input.value.trim();if(!msg)return;
+  appendChatMsg('user',msg);input.value='';input.style.height='36px';
+  setTimeout(()=>{
+    const r=['You can use <code>Vec::iter()</code> with <code>.map()</code> for efficient transformations.',
+      'Rust\'s <code>match</code> is exhaustive — great for handling all market states.',
+      'Consider <code>Result&lt;T, E&gt;</code> with custom errors for robust bot logic.',
+      'A circular buffer is more efficient than <code>Vec</code> for rolling windows.',
+      'The <code>rayon</code> crate enables easy parallelism for backtesting.',
+      'Use <code>#[derive(Debug, Clone)]</code> on strategy structs for easier testing.'];
+    appendChatMsg('ai',r[Math.floor(Math.random()*r.length)]);
+  },400+Math.random()*600);
+}
+function appendChatMsg(role,content){
+  const c=document.getElementById('chatMessages'),av=role==='ai'?'✦':'▪';
+  const d=document.createElement('div');d.className=`chat-msg ${role}`;
+  d.innerHTML=`<div class="chat-avatar">${av}</div><div class="chat-bubble">${content}</div>`;
+  c.appendChild(d);c.scrollTop=c.scrollHeight;
+}
+function handleChatKey(e){
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}
+  const ta=e.target;ta.style.height='36px';ta.style.height=Math.min(ta.scrollHeight,100)+'px';
+}
+function clearChat(){document.getElementById('chatMessages').innerHTML='<div class="chat-msg ai"><div class="chat-avatar">✦</div><div class="chat-bubble">Chat cleared. How can I help?</div></div>';}
+function toggleChatTool(t){if(t==='webSearch'){webSearchEnabled=!webSearchEnabled;document.getElementById('webSearchBtn').classList.toggle('active',webSearchEnabled);}}
+function attachFile(){document.getElementById('fileInput').click();}
+function attachImage(){document.getElementById('imageInput').click();}
+document.getElementById('fileInput').addEventListener('change',e=>{const f=Array.from(e.target.files);f.forEach(x=>addLog('info',`Attached: ${x.name}`));appendChatMsg('user',`📎 ${f.map(x=>x.name).join(', ')}`);e.target.value='';});
+document.getElementById('imageInput').addEventListener('change',e=>{const f=Array.from(e.target.files);appendChatMsg('user',`🖼 ${f.map(x=>x.name).join(', ')}`);e.target.value='';});
+function openSettings(){document.getElementById('settingsModal').classList.add('show');}
+function closeSettings(){document.getElementById('settingsModal').classList.remove('show');}
+document.getElementById('settingsModal').addEventListener('click',e=>{if(e.target===document.getElementById('settingsModal'))closeSettings();});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();saveCode();}if((e.ctrlKey||e.metaKey)&&e.key==='b'){e.preventDefault();toggleLeftSidebar();}if(e.key==='Escape')closeSettings();});
+</script>
+</body>
+</html>
+```
